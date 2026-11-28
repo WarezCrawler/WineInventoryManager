@@ -2,57 +2,61 @@
 
 The main functions of the app as a list, kept short. Details and rules are in [Vinlager_Python_SQLite_Design.md](Vinlager_Python_SQLite_Design.md) (section numbers in brackets).
 
-Rows are never deleted. Where a delete function exists (today only invoices) it is a soft delete (flagged).
+Rows are never deleted. A delete function is a soft delete (a flag): an invoice, an invoice line (cancelled), a wine (discontinued) and a customer (hidden). The one exception: rows of the sales and cost price lists are really deleted, as in Access (decision 19).
 
 Status: **Done** = built, **v1** = planned for the first release, **Later** = backlog (after v1).
 
 ## 1. Main menu (§6.1)
-- 1.1 List of open invoices (newest first) with invoice no., customer no. and customer name: **v1**
-- 1.2 Open invoice lines for the selected invoice: **v1**
-- 1.3 Open invoice header for the selected invoice, or create a new one: **v1**
-- 1.4 Open stock adjustment: **v1**
+- 1.1 List of open invoices (newest first) with invoice no., customer no., customer name, bottles, number of wines and total excl. VAT; invoices without a customer show "(no customer)", and soft-deleted invoices are marked: **Done**
+- 1.2 Open invoice lines for the selected invoice: **Done**
+- 1.3 Open invoice header for the selected invoice, or create a new one: **Done**
+- 1.4 Open stock adjustment: **Done**
 - 1.5 Open customer list: **Later**
 - 1.6 Open current stock report: **Later**
-- 1.7 Buttons for the Later functions shown disabled: **v1**
-- 1.8 Quit: **v1**
+- 1.7 Buttons for the Later functions shown disabled: **Done**
+- 1.9 The menu on the left in groups (Invoice, Stock, Prices, Master data maintenance, Reports), the open invoices on the right: **Done**
+- 1.8 Quit: **Done**
 
 ## 2. Stock adjustment (§6.2, §5.3)
-- 2.1 Add or remove stock for a wine and warehouse (type of change, signed quantity, comment, date): **v1**
-- 2.2 Show current stock and stock after the change, and the latest movements: **v1**
-- 2.3 Import new stock from a file: **Later**
+- 2.1 Add or remove stock for a wine and warehouse (signed quantity, comment, date; the fields of the Access form): **Done**
+- 2.2 Show current stock and stock after the change, and the latest movements: **Done**
+- 2.3 Mass stock registration: an editable grid; paste many stock changes from Excel or type them (warehouse, wine id or code, quantity, comment), check, then save all or nothing (replaces the Access button "Import vinlager tilgange/afgange", §6.2.1): **Done**
 - 2.4 Structured stock count: a count session per warehouse, counted quantity per wine, differences shown and booked in one step (after the stock ledger, see [Design_Evaluation.md](Design_Evaluation.md) step 2b.1): **Later**
 
 ## 3. Manage open invoices
-- 3.1 Create an invoice and edit its header: **v1** (§6.3)
-- 3.2 Add and edit invoice lines with live price, VAT and discount calculation: **v1** (§5.1, §6.4)
-- 3.3 Close an invoice (it becomes read-only; the closing time is recorded): **v1**
-- 3.4 Soft delete an invoice (flagged, never removed): **v1**
+- 3.1 Create an invoice and edit its header: **Done** (§6.3)
+- 3.2 Add and edit invoice lines with live price, VAT and discount calculation: **Done** (§5.1, §6.4)
+- 3.2a Cancel a wrong invoice line: quantity and amounts 0, a status flag, never printed (decision 16): **Done**
+- 3.3 Close an invoice (it becomes read-only): **Done**
+- 3.4 Soft delete an invoice (flagged, never removed): **Done**
 
 ## 4. Closed invoices
-- 4.1 Reopen a closed invoice: **Later**
+- 4.1 Reopen a closed invoice (on its Invoice screen; the list of closed invoices opens it): **Done** (§6.3, §6.6)
 - 4.2 Copy an invoice (new customer, today's date): **Later**
-- 4.3 Preview an invoice on screen (layout need not match the PDF): **Later**
-- 4.4 Create the invoice PDF directly, without a print step, saved to the PDF folder: **Later**
+- 4.3 Preview an invoice on screen (layout need not match the PDF): **Done** (§6.5)
+- 4.4 Create the invoice PDF directly, without a print step, saved to the PDF folder: **Done** (§6.5)
+- 4.5 Ask before an existing invoice PDF is replaced: **Done** (decision 12)
 
 ## 5. Customers
 - 5.1 Browse the customer table: **Done** (table browser)
-- 5.2 Maintain customers: **Later**
+- 5.2 Maintain customers: add, edit, delete (= hide, as Access): **Done** (§6.6)
 - 5.3 Customer list report: **Later**
 - 5.4 Mailing list export: **Later**
 
 ## 6. Wines, prices and warehouses
 - 6.1 Browse the tables (items, prices, warehouses): **Done** (table browser)
-- 6.2 Maintain the wine list: **Later**
-- 6.3 Maintain sales and cost prices: **Later**
-- 6.4 Price lists (sales, cost): **Later**
-- 6.5 Maintain warehouses: **Later**
+- 6.2 Maintain the wine list: add, edit, delete (= discontinue, as Access): **Done** (§6.6)
+- 6.3 Maintain sales and cost prices (on the wine screen; delete removes the row, as Access): **Done** (§6.6)
+- 6.4 Price list reports (sales, cost): **Later**
+- 6.5 Maintain warehouses: add, edit (no delete, as Access): **Done** (§6.6)
 
 ## 7. Reports
 - 7.1 Current stock report, including negative stock: **Later**
 - 7.2 Export to Excel: **Later**
 
 ## 8. Settings
-- 8.1 Settings in `settings.json`, not in the database: the invoice texts and the PDF save folder (filled by the Access import): **Done**
+- 8.1 Settings in `settings.json` in the data folder, not in the database: the invoice texts and the PDF save folder (filled by the Access import), the logo file (`logo_file`, .png or .svg) and the colour of the heading bar (`header_colour`): **Done**
+- 8.3 All user data in one folder (`data\`): the database, the settings, the logo and, by default, the invoice PDFs; the build keeps it, and a backup is a copy of it (decision 20): **Done**
 - 8.2 Screen to view and edit the settings: **Later**
 
 ## 9. Database and migration
@@ -60,10 +64,12 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 9.2 One-time load of the Access CSV export, loaded as-is: **Done** (`python -m migrate.load_csv`)
 - 9.3 Check of the import against the source: every cell, row counts and column totals (amounts, costs, quantities); PASS or FAIL, nothing else; summary mode without row-level data: **Done**
 - 9.4 "Import from Access database" button: pick the `.accdb`, read it directly, audit, then fill the empty database; shows the audit report: **Done**
+- 9.5 Parallel run check: compare what Access and the program stored for the same scenario, field by field (`python -m migrate.parallel_run`, [Parallel_Run.md](Parallel_Run.md)): **Done**
 
 ## 10. Program
 - 10.1 Table browser: lists the tables and shows their rows: **Done**
 - 10.2 Runs as a Windows program (`build.ps1`, own window): **Done**
 - 10.3 Backup routine and logins: **Later**
-- 10.4 User-friendly column names in the front-end, in every list, grid and form (for example "Customer name" instead of `customer_name`, "Amount excl. VAT" instead of `amount_ex_vat`). The database names stay technical; the labels are defined in one place, so a name can be changed without touching the screens. The table browser shows the technical names until this is done: **v1**
+- 10.4 User-friendly column names in the front-end, in every list, grid and form (for example "Customer name" instead of `customer_name`, "Amount excl. VAT" instead of `amount_ex_vat`). The database names stay technical; the labels are defined in one place, so a name can be changed without touching the screens. The labels are in `winedb/ui/labels.py`, and every screen uses them. The table browser (a technical view of the tables) shows the database names: **Done**
 - 10.5 All front-end code lives in one folder (`winedb/ui`), the only place that uses the UI libraries, so the UI toolkit can be replaced without touching the data and business code (checked by a test): **Done**
+- 10.6 Show or hide the columns of each list; the choice is remembered in `data\columns.json`: **Done**
