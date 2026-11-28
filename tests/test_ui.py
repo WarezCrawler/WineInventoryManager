@@ -738,3 +738,28 @@ async def test_menu_groups_in_order_with_the_buttons_in_them(screen: User):
     assert [menu[i][1] for i in headings] == list(groups)
     assert [menu[i + 1][1] for i in headings] == ["Invoice", "Stock change", "Sales price list", "Wine list",
                                                   "Customer list"]
+
+
+# --- Invoice buttons (testing phase) ---
+
+async def test_close_and_reopen_share_one_place_on_the_invoice_screen(screen: User, db):
+    await screen.open("/invoice/1")                                       # open: only "Close invoice"
+    await screen.should_see(kind=ui.button, content="Close invoice")
+    await screen.should_not_see(kind=ui.button, content="Reopen invoice")
+    screen.find(kind=ui.button, content="Close invoice").click()
+    await screen.should_see("Close invoice 1?")
+    screen.find(marker="confirm-close").click()
+    await screen.should_see("This invoice is closed.")                    # the page shows it closed: only "Reopen invoice"
+    await screen.should_see(kind=ui.button, content="Reopen invoice")
+    await screen.should_not_see(kind=ui.button, content="Close invoice")
+    assert header_row(db, 1)["is_closed"] == 1
+
+
+async def test_lines_screen_opens_the_invoice_header_also_when_closed(screen: User):
+    for invoice in (1, 2):                                                 # 2 is closed: the lines are read-only
+        await screen.open(f"/invoice/{invoice}/lines")
+        button = element(screen, ui.button, "Open invoice")
+        assert button.enabled
+        screen.find(kind=ui.button, content="Open invoice").click()
+        await screen.should_see(kind=ui.label, content=f"Invoice {invoice}")
+        await screen.should_see("Open lines")                              # the header screen

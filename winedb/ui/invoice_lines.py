@@ -89,6 +89,8 @@ def invoice_lines_page(invoice_id: int):
             undo = ui.button("Undo").props("no-caps flat")
             cancel_button = ui.button("Cancel line").props("no-caps flat color=negative")
             close_button = ui.button("Close invoice").props("no-caps outline")
+            # back to the invoice header, as the header has "Open lines"; also on a closed invoice
+            ui.button("Open invoice", on_click=lambda: ui.navigate.to(f"/invoice/{invoice_id}")).props("no-caps flat")
         problems = ui.label("").classes("text-negative")
         with ui.row().classes("w-full no-wrap gap-6 items-start"):
             with ui.column().classes("w-[30rem]"):

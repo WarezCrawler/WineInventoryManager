@@ -283,7 +283,7 @@ The screen is at `/invoice/new` and `/invoice/<number>`; the main menu button "I
 - **Default warehouse** (optional, as in Access), **invoice date** (a calendar; today for a new invoice, decision 3; stored as `YYYY-MM-DD 00:00:00` like Access), **comment**, **hide subtotals**.
 - **Delete:** the soft-delete flag. Setting it shows the Access warning in English: "Be aware that this invoice will be suppressed, and must have zero quantity and amounts!"
 
-Buttons: **Save** (saves only the changed fields), **Close invoice** (asks first, saves open changes, then sets `is_closed = 1` and nothing else, decision 8), **Open lines** (step 8), **Reopen invoice** (only on a closed invoice; asks first, then sets `is_closed = 0` and nothing else, the reverse of Close; step 10), **Back**. A closed invoice opens read-only. The data functions are `invoices.create_header()`, `update_header()`, `set_deleted()`, `close()` and `reopen()`; only `set_deleted()`, `close()` and `reopen()` change the status of an invoice.
+Buttons: **Save** (saves only the changed fields), **Close invoice** (asks first, saves open changes, then sets `is_closed = 1` and nothing else, decision 8), **Open lines** (step 8), **Reopen invoice** (asks first, then sets `is_closed = 0` and nothing else, the reverse of Close; step 10). Close and Reopen share one place: an open invoice shows only Close invoice, a closed one only Reopen invoice, **Back**. A closed invoice opens read-only. The data functions are `invoices.create_header()`, `update_header()`, `set_deleted()`, `close()` and `reopen()`; only `set_deleted()`, `close()` and `reopen()` change the status of an invoice.
 
 ### 6.4 Invoice lines screen
 The screen is at `/invoice/<number>/lines`. The main menu button "Open invoice lines" and the button "Open lines" on the invoice header screen open it. As the Access split form, it has a grid of the lines and, below it, an entry panel for one line:
@@ -297,7 +297,7 @@ The screen is at `/invoice/<number>/lines`. The main menu button "Open invoice l
   - **Sales price:** pick a row of the wine's sales price list (copies price, VAT rate and price type), or type a price (the price type becomes empty, the VAT rate stays).
   - **VAT %**, **discount** (an amount off the line, with VAT), **cost price** (pick a row of the cost price list, or type it).
   - The line amounts update while the user types, with the formula of §5.1.
-- **Buttons:** Save line, New line, Undo, **Cancel line** (decision 16; replaces the Access "Delete" button, which deleted the row), Close invoice.
+- **Buttons:** Save line, New line, Undo, **Cancel line** (decision 16; replaces the Access "Delete" button, which deleted the row), Close invoice, **Open invoice** (back to the invoice header, also on a closed invoice).
 
 The data functions are `invoices.save_line()` (the only function that writes a line; it calculates the amounts), `cancel_line()`, `lines()`, `totals()`, `sales_prices()`, `cost_prices()`, `wines_for_sale()` and `logic.default_cost()`.
 
