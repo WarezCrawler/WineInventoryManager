@@ -10,7 +10,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 1.1 List of open invoices (newest first) with invoice no., customer no., customer name, bottles, number of wines and total excl. VAT; invoices without a customer show "(no customer)", and soft-deleted invoices are marked: **Done**
 - 1.2 Open invoice lines for the selected invoice: **Done**
 - 1.3 Open invoice header for the selected invoice, or create a new one: **Done**
-- 1.4 Open stock adjustment: **v1**
+- 1.4 Open stock adjustment: **Done**
 - 1.5 Open customer list: **Later**
 - 1.6 Open current stock report: **Later**
 - 1.7 Buttons for the Later functions shown disabled: **Done**
@@ -70,6 +70,6 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 10.1 Table browser: lists the tables and shows their rows: **Done**
 - 10.2 Runs as a Windows program (`build.ps1`, own window): **Done**
 - 10.3 Backup routine and logins: **Later**
-- 10.4 User-friendly column names in the front-end, in every list, grid and form (for example "Customer name" instead of `customer_name`, "Amount excl. VAT" instead of `amount_ex_vat`). The database names stay technical; the labels are defined in one place, so a name can be changed without touching the screens. The labels are in `winedb/ui/labels.py`; the main menu uses them. The table browser shows the technical names until this is done: **v1**
+- 10.4 User-friendly column names in the front-end, in every list, grid and form (for example "Customer name" instead of `customer_name`, "Amount excl. VAT" instead of `amount_ex_vat`). The database names stay technical; the labels are defined in one place, so a name can be changed without touching the screens. The labels are in `winedb/ui/labels.py`, and every screen uses them. The table browser (a technical view of the tables) shows the database names: **Done**
 - 10.5 All front-end code lives in one folder (`winedb/ui`), the only place that uses the UI libraries, so the UI toolkit can be replaced without touching the data and business code (checked by a test): **Done**
 - 10.6 Show or hide the columns of each list; the choice is remembered in `data\columns.json`: **Done**

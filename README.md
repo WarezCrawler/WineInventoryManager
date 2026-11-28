@@ -2,10 +2,11 @@
 
 A small, self-contained wine stock and invoicing app: Python plus a single SQLite file, no server. It replaces a Microsoft Access application that has been in use for over ten years.
 
-**Status:** groundwork, with the data migration done. Built: the database first start with numbered migrations (`winedb/db.py`), settings in `settings.json`, a table browser, the one-time import from the Access file (button in the app, checked against the source: every cell, row counts and column totals), delivered as a Windows program (`build.ps1`). The main menu with the list of open invoices is built. Not built yet: stock changes and invoices; see [docs/Functionality.md](docs/Functionality.md).
+**Status: version 1.0.0 released** (2026-11-28, [release notes](docs/Release_Notes.md)). It has the functions of the Access app: invoices with lines, the invoice PDF, stock changes and mass stock registration, master data (wines with prices, customers, warehouses), and the one-time import from the Access file, checked against the source. It is delivered as a Windows program (`build.ps1`). What comes next: [docs/Roadmap.md](docs/Roadmap.md); the list of functions: [docs/Functionality.md](docs/Functionality.md).
 
 ## Documentation
 
+- [Release notes](docs/Release_Notes.md): what each version contains, and how to start using it with the Access data.
 - [Functionality list](docs/Functionality.md): the main functions, what is done and what is planned.
 - [Design and implementation plan](docs/Vinlager_Python_SQLite_Design.md): scope of v1 (main menu, stock changes, invoice input), data model, business rules taken from the Access code, screens, build steps and backlog.
 
