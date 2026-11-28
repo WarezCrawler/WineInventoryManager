@@ -763,3 +763,16 @@ async def test_lines_screen_opens_the_invoice_header_also_when_closed(screen: Us
         screen.find(kind=ui.button, content="Open invoice").click()
         await screen.should_see(kind=ui.label, content=f"Invoice {invoice}")
         await screen.should_see("Open lines")                              # the header screen
+
+
+async def test_line_comment_can_have_several_lines(screen: User, db):
+    await screen.open("/invoice/1/lines")
+    element(screen, ui.select, "Wine").value = 10
+    element(screen, ui.select, "Warehouse").value = 1
+    element(screen, ui.number, "Quantity").value = 1
+    element(screen, ui.number, "Unit price").value = 100
+    element(screen, ui.number, "VAT %").value = 25
+    element(screen, ui.textarea, "Comment").value = "Gift box\nDeliver Friday"
+    screen.find("Save line").click()
+    await screen.should_see("is saved.")
+    assert line_rows(db, 1)[-1]["comment"] == "Gift box\nDeliver Friday"

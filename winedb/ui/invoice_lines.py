@@ -111,7 +111,7 @@ def invoice_lines_page(invoice_id: int):
             cost = ui.number(label="Unit cost price", format="%.2f").classes("w-full")
             discount = ui.number(label="Discount incl. VAT (amount off the line)", format="%.2f").classes("w-full")
 
-            comment = ui.input(label("comment")).classes("w-full col-span-3")
+            comment = ui.textarea(label("comment")).props("autogrow").classes("w-full col-span-3")   # multi-line (owner)
         amounts_label = ui.label("").classes("font-bold")
 
     total_label = ui.label("").classes("font-bold")
