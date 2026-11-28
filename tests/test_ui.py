@@ -68,6 +68,7 @@ def rows(db) -> list[tuple]:
 async def test_menu_lists_open_invoices_in_english(screen: User):
     await screen.open("/")
     await screen.should_see("Wine Inventory Manager")
+    await screen.should_see("v1.0.0")                                  # the version, for support
     table = screen.find(ui.table).elements.pop()   # table cells are rows, not text that should_see finds
     assert [c["label"] for c in table.columns] == ["Invoice no.", "Customer no.", "Customer name", "Bottles", "Wines",
                                                    "Total excl. VAT", "Deleted"]

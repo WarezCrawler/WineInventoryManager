@@ -1,6 +1,8 @@
 """Main menu (design doc §6.1, replaces the Access form fNavigation). All text is British English."""
 from nicegui import app, ui
 
+from winedb import __version__
+
 from winedb.db import connect
 from winedb.invoices import open_invoices
 from winedb.settings import load_settings, logo_path
@@ -38,6 +40,7 @@ def menu_page():
         if logo:
             ui.image(logo).props("fit=contain").classes("h-10 w-56 bg-white rounded")
         ui.label("Wine Inventory Manager").classes("text-xl font-bold")
+        ui.label(f"v{__version__}").classes("text-xs opacity-60")
         ui.space()
         ui.link("Tables", "/tables")
 

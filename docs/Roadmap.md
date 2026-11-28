@@ -4,7 +4,7 @@ This page shows the plan on one page: what each version contains, in which order
 
 | Version | Goal | Status |
 |---|---|---|
-| **1** | Replace the Access app. Copy its functions and data with minimal change. | In progress: step 11 of 11 |
+| **1** | Replace the Access app. Copy its functions and data with minimal change. | **Released as v1.0.0** (2026-11-28, [release notes](Release_Notes.md)). The import of the live Access file follows. |
 | **1.x** | The Access functions that are not in version 1 (backlog). | Not started |
 | **2** | Modules, a real stock ledger, stock count, orders and deliveries. | Designed, not started |
 | **3** | Accounting, with accounts receivable and banking as optional modules. | Outline only |
@@ -29,8 +29,8 @@ This page shows the plan on one page: what each version contains, in which order
 | 8 | Invoice lines screen | Done |
 | 9 | Invoice preview and PDF (replaces the Access report `rFaktura`) | Done |
 | 10 | Master data screens (wines with prices, customers, warehouses) and reopen invoice | Done |
-| 11 | End-to-end test and parallel run with Access | Tools done: end-to-end test and parallel run check. **Open: your parallel run** ([Parallel_Run.md](Parallel_Run.md)) |
-| Release | Import the **live** Access file (the test data ends in January 2015), repeat the checks, rehearse on a copy ([Branching_Strategy.md §6](Branching_Strategy.md)) | Not started |
+| 11 | End-to-end test and parallel run with Access | Done: the end-to-end test and the parallel run check; the owner tested the program and reconciled the data in Power BI (2026-11-26 to 2026-11-28) |
+| Release | v1.0.0 (2026-11-28): all checks pass on the Access data available (it ends in March 2015), and a rehearsal on a copy of the owner's database changes no data. **Open: the owner imports the live Access file** and repeats the checks ([release notes](Release_Notes.md)) | Done, live import open |
 
 ### Differences from Access in version 1
 
