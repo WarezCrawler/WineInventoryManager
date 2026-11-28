@@ -738,3 +738,78 @@ async def test_menu_groups_in_order_with_the_buttons_in_them(screen: User):
     assert [menu[i][1] for i in headings] == list(groups)
     assert [menu[i + 1][1] for i in headings] == ["Invoice", "Stock change", "Sales price list", "Wine list",
                                                   "Customer list"]
+
+
+# --- Invoice buttons (testing phase) ---
+
+async def test_close_and_reopen_share_one_place_on_the_invoice_screen(screen: User, db):
+    await screen.open("/invoice/1")                                       # open: only "Close invoice"
+    await screen.should_see(kind=ui.button, content="Close invoice")
+    await screen.should_not_see(kind=ui.button, content="Reopen invoice")
+    screen.find(kind=ui.button, content="Close invoice").click()
+    await screen.should_see("Close invoice 1?")
+    screen.find(marker="confirm-close").click()
+    await screen.should_see("This invoice is closed.")                    # the page shows it closed: only "Reopen invoice"
+    await screen.should_see(kind=ui.button, content="Reopen invoice")
+    await screen.should_not_see(kind=ui.button, content="Close invoice")
+    assert header_row(db, 1)["is_closed"] == 1
+
+
+async def test_lines_screen_opens_the_invoice_header_also_when_closed(screen: User):
+    for invoice in (1, 2):                                                 # 2 is closed: the lines are read-only
+        await screen.open(f"/invoice/{invoice}/lines")
+        button = element(screen, ui.button, "Open invoice")
+        assert button.enabled
+        screen.find(kind=ui.button, content="Open invoice").click()
+        await screen.should_see(kind=ui.label, content=f"Invoice {invoice}")
+        await screen.should_see("Open lines")                              # the header screen
+
+
+async def test_line_comment_can_have_several_lines(screen: User, db):
+    await screen.open("/invoice/1/lines")
+    element(screen, ui.select, "Wine").value = 10
+    element(screen, ui.select, "Warehouse").value = 1
+    element(screen, ui.number, "Quantity").value = 1
+    element(screen, ui.number, "Unit price").value = 100
+    element(screen, ui.number, "VAT %").value = 25
+    element(screen, ui.textarea, "Comment").value = "Gift box\nDeliver Friday"
+    screen.find("Save line").click()
+    await screen.should_see("is saved.")
+    assert line_rows(db, 1)[-1]["comment"] == "Gift box\nDeliver Friday"
+
+
+async def test_columns_can_be_hidden_and_the_choice_is_remembered(screen: User, db):
+    await screen.open("/")
+    table = screen.find(ui.table).elements.pop()
+    assert table.props["visible-columns"] == [c["name"] for c in table.columns]          # all shown at first
+    screen.find(marker="columns-open_invoices").click()
+    screen.find(marker="column-open_invoices-customer_id").click()                     # untick "Customer no."
+    assert "customer_id" not in table.props["visible-columns"]
+    assert json.loads((db.parent / "columns.json").read_text(encoding="utf-8")) == {"open_invoices": {"hidden": ["customer_id"]}}
+    await screen.open("/")                                                              # the next time: still hidden
+    table = screen.find(ui.table).elements.pop()
+    assert "customer_id" not in table.props["visible-columns"] and "invoice_id" in table.props["visible-columns"]
+    await screen.should_not_see(marker="column-open_invoices-invoice_id")               # the first column cannot be hidden
+
+
+async def test_wine_form_rows_and_the_private_button(screen: User, db):
+    await screen.open("/wines")
+    fields = sorted(screen.find(ui.input).elements | screen.find(ui.number).elements | screen.find(ui.textarea).elements,
+                    key=lambda e: e.id)
+    assert [e.props.get("label") for e in fields if e.props.get("label") != "Filter the list"][:10] == [
+        "Wine code", "Name", "Producer", "Vintage", "Mature from (year)", "Drink by (year)", "Country", "Region",
+        "Type", "Bottle size"]                                            # the rows of the owner's layout
+    pick_row(screen, "list", "item_id", 10)
+    await screen.should_see("Wine 10")
+    toggle = screen.find(marker="toggle-is_private").elements.pop()
+    assert toggle.text == "Not private"
+    screen.find(marker="toggle-is_private").click()
+    assert toggle.text == "Private"
+    assert query(db, "SELECT is_private FROM items WHERE item_id = 10") == [(0,)]   # saved only with Save
+    screen.find(marker="save").click()
+    await screen.should_see("Wine 10 is saved.")
+    assert query(db, "SELECT is_private FROM items WHERE item_id = 10") == [(1,)]
+    assert {r["item_id"]: r["is_private"] for r in main_list(screen).rows}[10] == "Yes"   # the list shows Yes, not 1
+    pick_row(screen, "list", "item_id", 11)                              # another wine shows its own state
+    await screen.should_see("Wine 11")
+    assert toggle.text == "Not private"

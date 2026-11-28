@@ -13,6 +13,7 @@ from winedb.invoices import (cancel_line, close, cost_prices, get_header, lines,
 from winedb.logic import default_cost, line_amounts
 from winedb.masterdata import list_warehouses
 from winedb.stock import on_hand
+from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
 
@@ -89,29 +90,35 @@ def invoice_lines_page(invoice_id: int):
             undo = ui.button("Undo").props("no-caps flat")
             cancel_button = ui.button("Cancel line").props("no-caps flat color=negative")
             close_button = ui.button("Close invoice").props("no-caps outline")
+            # back to the invoice header, as the header has "Open lines"; also on a closed invoice
+            ui.button("Open invoice", on_click=lambda: ui.navigate.to(f"/invoice/{invoice_id}")).props("no-caps flat")
         problems = ui.label("").classes("text-negative")
-        with ui.row().classes("w-full no-wrap gap-6 items-start"):
-            with ui.column().classes("w-[30rem]"):
-                wine = ui.select({w["item_id"]: _wine_text(w) for w in wines}, label="Wine (type the code or the name)",
-                                 with_input=True).classes("w-full")
-                warehouse = ui.select({w["warehouse_id"]: w["warehouse_name"] or f"Warehouse {w['warehouse_id']}" for w in warehouses},
-                                      label=label("warehouse_id")).classes("w-full")
-                stock_label = ui.label("").classes("text-sm opacity-80")
-                quantity = ui.number(label="Quantity (negative for a return)", step=1, precision=0).classes("w-full")
-                comment = ui.input(label("comment")).classes("w-full")
-            with ui.column().classes("w-[26rem]"):
-                price_pick = ui.select({}, label="Pick a sales price").classes("w-full")
-                price = ui.number(label="Unit price incl. VAT (type to set your own)", format="%.2f").classes("w-full")
-                price_type_label = ui.label("").classes("text-sm opacity-80")
-                vat = ui.number(label="VAT %", format="%g").classes("w-full")
-                discount = ui.number(label="Discount incl. VAT (amount off the line)", format="%.2f").classes("w-full")
-                cost_pick = ui.select({}, label="Pick a cost price").classes("w-full")
-                cost = ui.number(label="Unit cost price", format="%.2f").classes("w-full")
+        # Layout (owner): row 1 the wine, warehouse and quantity; row 2 the sales price with its VAT; row 3 the
+        # cost price (and the discount); row 4 the comment. A picker sits left of the value it fills in.
+        with ui.grid(columns=3).classes("w-full gap-x-6 gap-y-1 items-start"):
+            wine = ui.select({w["item_id"]: _wine_text(w) for w in wines}, label="Wine (type the code or the name)",
+                             with_input=True).classes("w-full")
+            warehouse = ui.select({w["warehouse_id"]: w["warehouse_name"] or f"Warehouse {w['warehouse_id']}" for w in warehouses},
+                                  label=label("warehouse_id")).classes("w-full")
+            quantity = ui.number(label="Quantity (negative for a return)", step=1, precision=0).classes("w-full")
+            stock_label = ui.label("").classes("text-sm opacity-80 col-span-3")
+
+            price_pick = ui.select({}, label="Pick a sales price").classes("w-full")
+            price = ui.number(label="Unit price incl. VAT (type to set your own)", format="%.2f").classes("w-full")
+            vat = ui.number(label="VAT %", format="%g").classes("w-full")
+            price_type_label = ui.label("").classes("text-sm opacity-80 col-span-3")
+
+            cost_pick = ui.select({}, label="Pick a cost price").classes("w-full")
+            cost = ui.number(label="Unit cost price", format="%.2f").classes("w-full")
+            discount = ui.number(label="Discount incl. VAT (amount off the line)", format="%.2f").classes("w-full")
+
+            comment = ui.textarea(label("comment")).props("autogrow").classes("w-full col-span-3")   # multi-line (owner)
         amounts_label = ui.label("").classes("font-bold")
 
     total_label = ui.label("").classes("font-bold")
     columns = [{"name": c, "label": label(c), "field": c, "align": "left"} for c in GRID_COLUMNS]
     grid = ui.table(columns=columns, rows=[], row_key="sales_line_id", selection="single").props("dense").classes("w-full")
+    column_chooser(grid, "invoice_lines")
 
     fields = (wine, warehouse, quantity, comment, price_pick, price, vat, discount, cost_pick, cost)
     inputs = {"wine": wine, "warehouse": warehouse, "quantity": quantity, "price": price, "vat": vat,

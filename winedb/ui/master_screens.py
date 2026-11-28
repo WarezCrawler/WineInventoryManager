@@ -152,7 +152,10 @@ WINES = Screen(
             Field("item_type", kind="suggest", suggest=_suggest("items", "item_type")),
             Field("bottle_size", kind="suggest", suggest=_suggest("items", "bottle_size")),
             Field("drink_by_year", kind="whole"), Field("mature_year", kind="whole"),
-            Field("is_private", kind="flag"), Field("comment", kind="textarea")],
+            Field("is_private", "Private", kind="toggle"), Field("comment", kind="textarea")],
+    # Layout (owner, 2026-11-28); "Private" is a button in the button row.
+    rows=[["item_code", "name", "producer"], ["vintage", "mature_year", "drink_by_year"], ["country", "region"],
+          ["item_type", "bottle_size"], ["comment"]],
     load=lambda conn, flagged: list_wines(conn, include_discontinued=flagged),
     get=get_wine, save=lambda conn, values, row_id: save_wine(conn, values, row_id),
     flag=Flag("is_discontinued", "Show discontinued wines", "Delete (discontinue)", "Restore",

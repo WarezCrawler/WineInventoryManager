@@ -2,7 +2,8 @@
 The database holds master data and transactions only.
 
 All user data is in one folder, the data folder (config.data_dir()): the database, settings.json, the logo
-and, by default, the invoice PDFs. The build keeps the whole folder (build.ps1), and a backup is a copy of it.
+and, by default, the invoice PDFs. The build keeps the whole folder (build.ps1), and a backup is a copy of it. The hidden columns of the lists are in
+columns.json in the same folder (see the end of this module).
 
 Keys:
   invoice_address, invoice_bank_details, invoice_payment_terms   text printed on invoices (English names of the
@@ -104,3 +105,45 @@ def move_old_files() -> list[str]:
         if not values["logo_file"]:
             save_settings({**values, "logo_file": "logo.png"})
     return moved
+
+
+# --- The columns the user hid in each list (data\columns.json; owner, 2026-11-28) ---
+#
+# The file holds the hidden columns per list, so a column that a later version adds is shown. It is user data,
+# in the data folder, kept by the build like every file there.
+
+def columns_path() -> Path:
+    return data_dir() / "columns.json"
+
+
+def _read_columns() -> dict:
+    """The file as a dictionary; a missing file is empty. A broken file raises ValueError (it is never
+    overwritten: every file in the data folder is protected)."""
+    path = columns_path()
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise ValueError(f"{path} cannot be read: {e}") from e
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must contain a JSON object")
+    return data
+
+
+def hidden_columns(table: str) -> list[str]:
+    """The columns the user hid in this list; none if the file is missing or cannot be read (a screen must
+    always open)."""
+    try:
+        entry = _read_columns().get(table)
+    except ValueError:
+        return []
+    hidden = entry.get("hidden") if isinstance(entry, dict) else None
+    return [str(n) for n in hidden] if isinstance(hidden, list) else []
+
+
+def save_hidden_columns(table: str, hidden: list[str]) -> None:
+    """Remember the hidden columns of this list. The other lists in the file are kept. Written in one step."""
+    data = _read_columns()
+    data[table] = {"hidden": sorted(set(hidden))}
+    save_settings(data, columns_path())

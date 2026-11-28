@@ -4,6 +4,7 @@ from nicegui import ui
 
 from winedb.db import connect
 from winedb.invoices import closed_invoices
+from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 
 NO_CUSTOMER = "(no customer)"
@@ -32,4 +33,5 @@ def closed_invoices_page():
                      rows=[{**r, "customer_name": r["customer_name"] or NO_CUSTOMER, "invoice_date": (r["invoice_date"] or "")[:10],
                             "is_deleted": "Yes" if r["is_deleted"] else ""} for r in rows])
     table.classes("w-full max-w-4xl").props("dense").mark("list").bind_filter_from(search, "value")
+    column_chooser(table, "closed_invoices")
     table.on_select(lambda e: open_button.set_enabled(bool(e.selection)))

@@ -72,10 +72,12 @@ def _invoice_page(invoice_id: int | None) -> None:
             ui.label("This invoice has the delete flag.").classes("font-bold text-warning")
         with ui.row():                       # layout (owner): the buttons above the form
             save = ui.button("Save").props("no-caps")
+            # One status button in the same place: "Close invoice" on an open invoice, "Reopen invoice" on a closed one
             close_button = ui.button("Close invoice").props("no-caps outline")
-            lines = ui.button("Open lines").props("no-caps flat")
             reopen_button = ui.button("Reopen invoice").props("no-caps outline")
+            close_button.set_visibility(not closed)
             reopen_button.set_visibility(closed)
+            lines = ui.button("Open lines").props("no-caps flat")
             ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
         problems = ui.label("").classes("text-negative")
         customer = ui.select({c["customer_id"]: _customer_text(c) for c in customers}, label="Customer (type to search)",
