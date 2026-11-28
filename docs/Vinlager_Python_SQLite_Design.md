@@ -290,7 +290,7 @@ The screen is at `/invoice/<number>/lines`. The main menu button "Open invoice l
 - **Top:** invoice number, customer and invoice date. A closed invoice shows its lines read-only.
 - **Grid:** the lines of the invoice in the order they were entered, with line number, wine, warehouse, quantity, unit price, discount, price type, VAT, the amounts without and with VAT, and the status ("Cancelled"). Click a line to edit it.
 - **Below the grid:** the invoice totals without VAT and with VAT. Cancelled lines are left out.
-- **Entry panel:**
+- **Entry panel** (layout, owner 2026-11-28): row 1 wine, warehouse, quantity; row 2 pick a sales price, unit price, VAT %; row 3 pick a cost price, unit cost price, discount; row 4 comment. A picker sits left of the value it fills in.
   - **Wine:** a searchable picker (code or name). First the wines that are neither discontinued nor private, sorted by name and vintage (the Access picker); then the others, marked, because the Access code search also found them. Picking a wine sets the default cost price (§5.2).
   - **Warehouse:** the invoice's warehouse by default (`GetDefaultLagerID`); the on-hand stock in that warehouse is shown.
   - **Quantity** (negative for a return), **comment**.
