@@ -96,3 +96,26 @@ def test_header_css_is_for_every_screen_and_empty_without_a_colour():
     assert ".q-header { background-color: #FFFFFF !important; color: #333333 !important;" in css
     assert ".q-header a { color: inherit; }" in css                    # the links in the bar take its text colour
     assert header_css({"header_colour": ""}) == ".q-header a { color: inherit; }\n"   # standard colours
+
+
+def test_hidden_columns_are_remembered_per_list_in_the_data_folder(monkeypatch, tmp_path):
+    from winedb.settings import columns_path, hidden_columns, save_hidden_columns
+    monkeypatch.setenv("WINE_DB_PATH", str(tmp_path / "data" / "wine.db"))
+    assert columns_path() == tmp_path / "data" / "columns.json"
+    assert hidden_columns("invoice_lines") == []                                # no file yet: nothing hidden
+    save_hidden_columns("invoice_lines", ["discount", "price_type", "discount"])
+    save_hidden_columns("open_invoices", ["customer_id"])
+    assert hidden_columns("invoice_lines") == ["discount", "price_type"]         # the other list is kept
+    assert hidden_columns("open_invoices") == ["customer_id"]
+    save_hidden_columns("open_invoices", [])
+    assert hidden_columns("open_invoices") == [] and hidden_columns("invoice_lines") == ["discount", "price_type"]
+
+
+def test_a_broken_columns_file_is_never_overwritten(monkeypatch, tmp_path):
+    from winedb.settings import columns_path, hidden_columns, save_hidden_columns
+    monkeypatch.setenv("WINE_DB_PATH", str(tmp_path / "wine.db"))
+    columns_path().write_text("{broken", encoding="utf-8")
+    assert hidden_columns("invoice_lines") == []                                # the screen still opens
+    with pytest.raises(ValueError, match="cannot be read"):
+        save_hidden_columns("invoice_lines", ["discount"])
+    assert columns_path().read_text(encoding="utf-8") == "{broken"               # protected: left as it is

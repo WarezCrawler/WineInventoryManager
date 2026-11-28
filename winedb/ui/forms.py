@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from nicegui import ui
 
 from winedb.db import connect
+from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
 
@@ -170,6 +171,7 @@ def master_screen(s: Screen) -> None:
                for c in s.columns]
     grid = ui.table(columns=columns, rows=[], row_key=s.key, selection="single", pagination=12).props("dense").mark("list")
     grid.classes("w-full").bind_filter_from(search, "value")
+    column_chooser(grid, f"{s.noun}_list")
     watch_marks(inputs)
 
     def flagged_rows(rows):

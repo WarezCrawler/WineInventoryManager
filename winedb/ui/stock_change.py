@@ -4,6 +4,7 @@ from nicegui import ui
 from winedb.db import connect
 from winedb.masterdata import get_item, list_warehouses
 from winedb.stock import add_movement, on_hand, recent_movements, wines_for_stock_change
+from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 from winedb.validation import ValidationError, now_text
 
@@ -61,6 +62,7 @@ def stock_change_page():
     ui.label("Latest 20 movements of this wine in this warehouse").classes("text-lg font-bold")
     columns = [{"name": c, "label": label(c), "field": c, "align": "left"} for c in HISTORY_COLUMNS]
     history = ui.table(columns=columns, rows=[], row_key="stock_line_id").props("dense").classes("w-full")
+    column_chooser(history, "stock_movements")
 
     def refresh() -> None:
         """Show the wine details, the stock now and after the change, and the latest movements."""

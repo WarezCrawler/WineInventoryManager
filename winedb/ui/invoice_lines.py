@@ -13,6 +13,7 @@ from winedb.invoices import (cancel_line, close, cost_prices, get_header, lines,
 from winedb.logic import default_cost, line_amounts
 from winedb.masterdata import list_warehouses
 from winedb.stock import on_hand
+from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
 
@@ -117,6 +118,7 @@ def invoice_lines_page(invoice_id: int):
     total_label = ui.label("").classes("font-bold")
     columns = [{"name": c, "label": label(c), "field": c, "align": "left"} for c in GRID_COLUMNS]
     grid = ui.table(columns=columns, rows=[], row_key="sales_line_id", selection="single").props("dense").classes("w-full")
+    column_chooser(grid, "invoice_lines")
 
     fields = (wine, warehouse, quantity, comment, price_pick, price, vat, discount, cost_pick, cost)
     inputs = {"wine": wine, "warehouse": warehouse, "quantity": quantity, "price": price, "vat": vat,

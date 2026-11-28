@@ -4,6 +4,7 @@ from nicegui import app, ui
 from winedb.db import connect
 from winedb.invoices import open_invoices
 from winedb.settings import load_settings, logo_path
+from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 
 NO_CUSTOMER = "(no customer)"
@@ -64,6 +65,7 @@ def menu_page():
             ]
             table = ui.table(columns=columns, rows=_rows(), row_key="invoice_id", selection="single", pagination=20)
             table.classes("w-full").props("dense")
+            column_chooser(table, "open_invoices")
 
         with menu:
             def selected() -> dict | None:

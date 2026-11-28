@@ -776,3 +776,17 @@ async def test_line_comment_can_have_several_lines(screen: User, db):
     screen.find("Save line").click()
     await screen.should_see("is saved.")
     assert line_rows(db, 1)[-1]["comment"] == "Gift box\nDeliver Friday"
+
+
+async def test_columns_can_be_hidden_and_the_choice_is_remembered(screen: User, db):
+    await screen.open("/")
+    table = screen.find(ui.table).elements.pop()
+    assert table.props["visible-columns"] == [c["name"] for c in table.columns]          # all shown at first
+    screen.find(marker="columns-open_invoices").click()
+    screen.find(marker="column-open_invoices-customer_id").click()                     # untick "Customer no."
+    assert "customer_id" not in table.props["visible-columns"]
+    assert json.loads((db.parent / "columns.json").read_text(encoding="utf-8")) == {"open_invoices": {"hidden": ["customer_id"]}}
+    await screen.open("/")                                                              # the next time: still hidden
+    table = screen.find(ui.table).elements.pop()
+    assert "customer_id" not in table.props["visible-columns"] and "invoice_id" in table.props["visible-columns"]
+    await screen.should_not_see(marker="column-open_invoices-invoice_id")               # the first column cannot be hidden
