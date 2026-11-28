@@ -790,3 +790,26 @@ async def test_columns_can_be_hidden_and_the_choice_is_remembered(screen: User, 
     table = screen.find(ui.table).elements.pop()
     assert "customer_id" not in table.props["visible-columns"] and "invoice_id" in table.props["visible-columns"]
     await screen.should_not_see(marker="column-open_invoices-invoice_id")               # the first column cannot be hidden
+
+
+async def test_wine_form_rows_and_the_private_button(screen: User, db):
+    await screen.open("/wines")
+    fields = sorted(screen.find(ui.input).elements | screen.find(ui.number).elements | screen.find(ui.textarea).elements,
+                    key=lambda e: e.id)
+    assert [e.props.get("label") for e in fields if e.props.get("label") != "Filter the list"][:10] == [
+        "Wine code", "Name", "Producer", "Vintage", "Mature from (year)", "Drink by (year)", "Country", "Region",
+        "Type", "Bottle size"]                                            # the rows of the owner's layout
+    pick_row(screen, "list", "item_id", 10)
+    await screen.should_see("Wine 10")
+    toggle = screen.find(marker="toggle-is_private").elements.pop()
+    assert toggle.text == "Not private"
+    screen.find(marker="toggle-is_private").click()
+    assert toggle.text == "Private"
+    assert query(db, "SELECT is_private FROM items WHERE item_id = 10") == [(0,)]   # saved only with Save
+    screen.find(marker="save").click()
+    await screen.should_see("Wine 10 is saved.")
+    assert query(db, "SELECT is_private FROM items WHERE item_id = 10") == [(1,)]
+    assert {r["item_id"]: r["is_private"] for r in main_list(screen).rows}[10] == "Yes"   # the list shows Yes, not 1
+    pick_row(screen, "list", "item_id", 11)                              # another wine shows its own state
+    await screen.should_see("Wine 11")
+    assert toggle.text == "Not private"

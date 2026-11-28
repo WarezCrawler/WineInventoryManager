@@ -55,6 +55,43 @@ class Screen:
     flag: Flag | None = None
     no_delete_text: str = ""        # shown when the screen has no delete
     extra: Callable | None = None   # extra(): builds more UI below the panel; returns show(row_id or None)
+    rows: list | None = None        # the layout: rows of field names, 3 columns (a field alone spans the row);
+                                    # None = all fields in 2 columns. Toggle fields are in the button row.
+
+
+class ToggleButton:
+    """A yes/no field shown as a button that switches it on and off and shows the state (owner, 2026-11-28).
+    The value is saved with Save, like the other fields."""
+
+    def __init__(self, caption: str, name: str):
+        self.caption, self._value, self._handlers = caption, False, []
+        self.button = ui.button(on_click=lambda: self._set(not self._value)).mark(f"toggle-{name}")
+        self.button.tooltip("Click to switch. Saved with Save.")
+        self.props = self.button.props          # the problem marks work on every field the same way
+        self._show()
+
+    @property
+    def value(self) -> bool:
+        return self._value
+
+    @value.setter
+    def value(self, value) -> None:
+        self._set(bool(value))
+
+    def on_value_change(self, handler) -> None:
+        self._handlers.append(handler)
+
+    def _set(self, value: bool) -> None:
+        self._value = value
+        self._show()
+        for handler in self._handlers:
+            handler(None)
+
+    def _show(self) -> None:
+        on = self._value
+        self.button.text = self.caption if on else f"Not {self.caption.lower()}"
+        self.button.props(f"no-caps icon={'lock' if on else 'lock_open'} {'unelevated' if on else 'outline'}",
+                          remove="unelevated outline icon")
 
 
 def clear_mark(element) -> None:
@@ -125,7 +162,7 @@ def make_input(f: Field, suggestions: list[str]):
 
 def shown_value(f: Field, value):
     """The value as the input can show it. A number field cannot show an old text value; it shows empty."""
-    if f.kind == "flag":
+    if f.kind in ("flag", "toggle"):
         return bool(value)
     if f.kind in ("whole", "number"):
         return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
@@ -156,12 +193,24 @@ def master_screen(s: Screen) -> None:
             flag_button = ui.button("").props("no-caps flat color=negative").mark("flag") if s.flag else None
             if s.no_delete_text:
                 ui.label(s.no_delete_text).classes("text-sm opacity-70")
+            inputs = {f.name: ToggleButton(f.caption or label(f.name), f.name) for f in s.fields if f.kind == "toggle"}
         problems = ui.label("").classes("text-negative")
         flag_text = ui.label("").classes("font-bold text-warning")
-        inputs = {}
-        with ui.grid(columns=2).classes("w-full gap-x-6"):
-            for f in s.fields:
-                inputs[f.name] = make_input(f, suggestions[f.name])
+        by_name = {f.name: f for f in s.fields if f.kind != "toggle"}
+        if s.rows:
+            assert sorted(n for row in s.rows for n in row) == sorted(by_name), "every field must be in a row"
+            with ui.grid(columns=3).classes("w-full gap-x-6"):
+                for row in s.rows:
+                    for name in row:
+                        inputs[name] = make_input(by_name[name], suggestions[name])
+                        if len(row) == 1:
+                            inputs[name].classes("col-span-3")
+                    for _ in range(3 - len(row) if len(row) > 1 else 0):
+                        ui.element("div")                       # keeps the next row starting in column 1
+        else:
+            with ui.grid(columns=2).classes("w-full gap-x-6"):
+                for f in by_name.values():
+                    inputs[f.name] = make_input(f, suggestions[f.name])
     show_extra = s.extra() if s.extra else None
 
     with ui.row().classes("items-center gap-6"):
@@ -175,7 +224,7 @@ def master_screen(s: Screen) -> None:
     watch_marks(inputs)
 
     def flagged_rows(rows):
-        flags = [f.name for f in s.fields if f.kind == "flag"] + ([s.flag.name] if s.flag else [])
+        flags = [f.name for f in s.fields if f.kind in ("flag", "toggle")] + ([s.flag.name] if s.flag else [])
         return [{**r, **{c: ("Yes" if r.get(c) else "") for c in flags if c in r}} for r in rows]
 
     def refresh_grid() -> None:
