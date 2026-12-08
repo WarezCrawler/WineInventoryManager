@@ -9,6 +9,7 @@ from winedb.reports import (NO_MOVEMENTS, consistency_check, customer_list, expo
 from winedb.ui.columns import column_chooser
 from winedb.ui.invoice_preview import open_file
 from winedb.ui.labels import label
+from winedb.ui.tabs import MENU, close_tab, on_activated, open_tab
 
 ALL_WAREHOUSES = "All warehouses"
 
@@ -17,7 +18,7 @@ def _header(title: str) -> None:
     with ui.header().classes("items-center"):
         ui.label(title).classes("text-xl font-bold")
         ui.space()
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
 
 
 def _columns(names, right=()) -> list[dict]:
@@ -28,9 +29,9 @@ def _columns(names, right=()) -> list[dict]:
 EDIT_COLUMN = {"name": "open", "label": "Edit", "field": "open", "align": "center"}
 
 
-def _edit_icon(table: ui.table, tooltip: str, target) -> None:
-    """An edit icon in the column "open" (EDIT_COLUMN, the first column) of each row. A click opens the page
-    `target(row)`."""
+def _edit_icon(table: ui.table, tooltip: str, on_open) -> None:
+    """An edit icon in the column "open" (EDIT_COLUMN, the first column) of each row. A click runs
+    `on_open(row)`, which opens the row in a tab (owner, 2026-12-08)."""
     table.add_slot("body-cell-open", f"""
         <q-td :props="props">
             <q-btn flat dense round size="sm" icon="edit" color="primary"
@@ -38,89 +39,113 @@ def _edit_icon(table: ui.table, tooltip: str, target) -> None:
                 <q-tooltip>{tooltip}</q-tooltip>
             </q-btn>
         </q-td>""")
-    table.on("open_row", lambda e: ui.navigate.to(target(e.args)))
+    table.on("open_row", lambda e: on_open(e.args))
 
 
 @ui.page("/stock-report")
 def stock_report_page():
-    conn = connect()
-    try:
-        everything = stock_report(conn, include_zero=True)   # the button below shows or hides the lines with 0
-    finally:
-        conn.close()
-    for r in everything:
-        r["key"] = f"{r['warehouse_id']}-{r['item_id']}"   # one row per wine and warehouse
-    totals = stock_totals([r for r in everything if r["quantity"] != 0])
-    places = list(dict.fromkeys(r["warehouse_name"] for r in everything))   # report order; no movements last
     _header("Stock report")
+    data: dict = {"rows": [], "zero": False}
 
-    with ui.column().classes("w-full max-w-6xl"):
+    with ui.column().classes("w-full"):
         with ui.row():                       # layout (owner): the buttons above
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
         info = ui.label("").classes("text-sm")
-        with ui.row().classes("gap-6").mark("totals"):
-            for name, total in totals:
-                ui.label(f"{name}: {total:,} bottles").classes("font-bold")
-            ui.label(f"Total: {sum(t for _, t in totals):,} bottles").classes("font-bold")
+        totals_row = ui.row().classes("gap-6").mark("totals")
         # The same field style (dense) for the picker and the filter, so their captions and values line up (owner).
         with ui.row().classes("items-center gap-4"):
-            warehouse = ui.select([ALL_WAREHOUSES] + places, value=ALL_WAREHOUSES, label="Warehouse")                 .props("dense").classes("w-60")
+            warehouse = ui.select([ALL_WAREHOUSES], value=ALL_WAREHOUSES, label="Warehouse").props("dense").classes("w-60")
             search = ui.input("Filter the list").props("clearable dense").classes("w-80")
             zero_button = ui.button().props("no-caps outline").mark("toggle-zero")
         table = ui.table(columns=[EDIT_COLUMN] + _columns(
             ("item_id", "warehouse_name", "item_type", "name", "vintage", "country", "producer", "region",
-             "bottle_size", "item_code", "quantity"), right=("quantity",)),
+             "bottle_size", "item_code", "is_discontinued", "quantity"), right=("quantity",)),
                          rows=[], row_key="key", pagination=50)
         table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
-        _edit_icon(table, "Open a stock change for this item in this warehouse",
-                   lambda row: f"/stock-change?wine_id={row['item_id']}"
-                               + (f"&warehouse_id={row['warehouse_id']}" if row["warehouse_id"] is not None else ""))
         column_chooser(table, "stock_report")
 
-    state = {"zero": False}
+    def load() -> None:
+        """Read the report (again), with the lines with 0; the button shows or hides them."""
+        conn = connect()
+        try:
+            everything = stock_report(conn, include_zero=True)
+        finally:
+            conn.close()
+        for r in everything:
+            r["key"] = f"{r['warehouse_id']}-{r['item_id']}"   # one row per item and warehouse
+            r["is_discontinued"] = "Yes" if r["is_discontinued"] else ""
+        data["rows"] = everything
+        totals = stock_totals([r for r in everything if r["quantity"] != 0])
+        totals_row.clear()
+        with totals_row:
+            for name, total in totals:
+                ui.label(f"{name}: {total:,} bottles").classes("font-bold")
+            ui.label(f"Total: {sum(t for _, t in totals):,} bottles").classes("font-bold")
+        places = list(dict.fromkeys(r["warehouse_name"] for r in everything))   # report order; no movements last
+        warehouse.set_options([ALL_WAREHOUSES] + places,
+                              value=warehouse.value if warehouse.value in places else ALL_WAREHOUSES)
 
     def show() -> None:
-        zero = state["zero"]
-        rows = [r for r in everything if zero or r["quantity"] != 0]
+        zero = data["zero"]
+        rows = [r for r in data["rows"] if zero or r["quantity"] != 0]
         if warehouse.value != ALL_WAREHOUSES:
             rows = [r for r in rows if r["warehouse_name"] == warehouse.value]
         table.rows = rows
         zero_button.text = "Hide stock 0" if zero else "Show stock 0"
         zero_button.props(f"icon={'visibility_off' if zero else 'visibility'}", remove="icon")
-        info.text = ("The items that are not discontinued, by warehouse and type, "
-                     + ("also with stock 0 (an item without any stock movement is listed as "
-                        f"\"{NO_MOVEMENTS}\"). " if zero else "with a stock other than 0. ")
+        info.text = ("The stock by warehouse and type: every item with a stock other than 0, also a discontinued "
+                     "item. " + ("Also the items that are not discontinued with stock 0 (an item without any "
+                                 f"stock movement is listed as \"{NO_MOVEMENTS}\"). " if zero else "")
                      + "Lines of deleted invoices do not count.")
 
     def toggle_zero() -> None:
-        state["zero"] = not state["zero"]
+        data["zero"] = not data["zero"]
         show()
 
+    def reload() -> None:
+        load()
+        show()
+
+    def open_stock_change(row: dict):
+        """The stock change of the item and warehouse in a tab (owner, 2026-12-08)."""
+        place = f"&warehouse_id={row['warehouse_id']}" if row["warehouse_id"] is not None else ""
+        return open_tab(f"/stock-change?wine_id={row['item_id']}{place}", f"Stock change {row['item_code']}")
+
+    _edit_icon(table, "Open a stock change for this item in this warehouse", open_stock_change)
     zero_button.on_click(toggle_zero)
     warehouse.on_value_change(lambda _: show())
-    show()
+    reload()
+    on_activated(reload)                 # the report again when the tab is shown again; the choices stay
 
 
 @ui.page("/customer-list")
 def customer_list_page():
-    conn = connect()
-    try:
-        rows = [{**c, "on_mailing_list": "Yes" if c["on_mailing_list"] else ""} for c in customer_list(conn)]
-    finally:
-        conn.close()
     _header("Customer list")
 
-    with ui.column().classes("w-full max-w-6xl"):
+    with ui.column().classes("w-full"):
         with ui.row():
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
-        ui.label(f"{len(rows)} customers that are not hidden, by name.").classes("text-sm")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
+        count = ui.label("").classes("text-sm")
         search = ui.input("Filter the list").props("clearable dense").classes("w-80")
         columns = [EDIT_COLUMN] + _columns(
             ("customer_id", "customer_name", "address", "postal_code", "city", "phone", "email", "on_mailing_list"))
-        table = ui.table(columns=columns, rows=rows, row_key="customer_id", pagination=50)
+        table = ui.table(columns=columns, rows=[], row_key="customer_id", pagination=50)
         table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
-        _edit_icon(table, "Open the customer card", lambda row: f"/customers?customer={row['customer_id']}")
         column_chooser(table, "customer_list")
+
+    def load() -> None:
+        conn = connect()
+        try:
+            table.rows = [{**c, "on_mailing_list": "Yes" if c["on_mailing_list"] else ""} for c in customer_list(conn)]
+        finally:
+            conn.close()
+        count.text = f"{len(table.rows)} customers that are not hidden, by name."
+
+    # The customer card opens in a tab (owner, 2026-12-08); the list is read again when its tab is shown again.
+    _edit_icon(table, "Open the customer card",
+               lambda row: open_tab(f"/customers?customer={row['customer_id']}", f"Customer {row['customer_id']}"))
+    load()
+    on_activated(load)
 
 
 @ui.page("/excel-export")
@@ -133,10 +158,10 @@ def excel_export_page():
         conn.close()
     _header("Excel export")
 
-    with ui.column().classes("w-full max-w-5xl"):
+    with ui.column().classes("w-full"):
         with ui.row():
             create = ui.button("Create Excel file", icon="table_view").props("no-caps")
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
         ui.label(f"{len(rows):,} rows: every stock movement and every invoice line, with the item, the warehouse, "
                  "the invoice and the customer. A sale has a negative quantity. Lines of deleted invoices and "
                  "cancelled lines are left out. The file is saved in the folder \"exports\" in the data folder "

@@ -21,30 +21,33 @@ NO_MOVEMENTS = "(no stock movements)"
 
 
 def stock_report(conn: sqlite3.Connection, include_zero: bool = False) -> list[dict]:
-    """The stock of each wine in each warehouse, as the Access report rVinliste showed it: wines that are not
-    discontinued, with a stock other than 0 (the report filter on the quantity, so negative stock is shown).
-    Sorted by warehouse, type, name and vintage (the groups of the report).
+    """The stock of each item in each warehouse, based on the Access report rVinliste: the lines with a stock
+    other than 0 (negative stock is shown). Sorted by warehouse, type, name and vintage (the groups of the report).
 
-    `include_zero` (owner, 2026-12-08) also gives the lines with stock 0: a wine whose movements in a warehouse
-    add up to 0, and a wine with no movements at all (warehouse NO_MOVEMENTS, `warehouse_id` None, last).
+    A stock other than 0 is always shown, also for a discontinued item (owner, 2026-12-08; Access left out
+    discontinued items, which hid stock that is still in a warehouse). `is_discontinued` is 1 or 0 on each row.
+
+    `include_zero` (owner, 2026-12-08) also gives the lines with stock 0 of the items that are not discontinued:
+    an item whose movements in a warehouse add up to 0, and an item with no movements at all (warehouse
+    NO_MOVEMENTS, `warehouse_id` None, last). A discontinued item with stock 0 is never shown.
 
     The stock is the stock of the app (stock.on_hand_table): unlike Access, lines of soft-deleted invoices do
     not count (Roadmap, difference 4)."""
     stock = on_hand_table(conn)
     items = {r["item_id"]: dict(r) for r in conn.execute(
-        "SELECT item_id, item_code, name, vintage, country, producer, region, item_type, bottle_size FROM items"
-        " WHERE COALESCE(is_discontinued, 0) <> 1")}
+        "SELECT item_id, item_code, name, vintage, country, producer, region, item_type, bottle_size,"
+        " CASE WHEN is_discontinued = 1 THEN 1 ELSE 0 END AS is_discontinued FROM items")}
     warehouses = {r[0]: r[1] for r in conn.execute("SELECT warehouse_id, warehouse_name FROM warehouses")}
     rows = []
     for (item_id, warehouse_id), quantity in stock.items():
-        if (quantity == 0 and not include_zero) or item_id not in items:
+        if item_id not in items or (quantity == 0 and (not include_zero or items[item_id]["is_discontinued"])):
             continue
         name = warehouses.get(warehouse_id) or f"Warehouse {warehouse_id}"
         rows.append({**items[item_id], "warehouse_id": warehouse_id, "warehouse_name": name, "quantity": quantity})
     if include_zero:
         moved = {item_id for item_id, _ in stock}
         rows += [{**item, "warehouse_id": None, "warehouse_name": NO_MOVEMENTS, "quantity": 0}
-                 for item_id, item in items.items() if item_id not in moved]
+                 for item_id, item in items.items() if item_id not in moved and not item["is_discontinued"]]
     return sorted(rows, key=lambda r: (r["warehouse_id"] is None, r["warehouse_name"].casefold(),
                                        (r["item_type"] or "").casefold(), (r["name"] or "").casefold(),
                                        r["vintage"] or 0, r["item_id"]))

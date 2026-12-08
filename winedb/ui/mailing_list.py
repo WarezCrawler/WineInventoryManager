@@ -8,6 +8,7 @@ from winedb.db import connect
 from winedb.masterdata import mailing_addresses, mailing_list
 from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
+from winedb.ui.tabs import MENU, close_tab
 
 SEPARATOR = "; "
 
@@ -24,13 +25,13 @@ def mailing_list_page():
     with ui.header().classes("items-center"):
         ui.label("Mailing list").classes("text-xl font-bold")
         ui.space()
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
 
-    with ui.column().classes("w-full max-w-4xl"):
+    with ui.column().classes("w-full"):
         with ui.row():                       # layout (owner): the buttons above the form
             copy = ui.button("Copy addresses", icon="content_copy").props("no-caps")
             clear = ui.button("Clear the selection", on_click=lambda: select([])).props("no-caps flat")
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
         info = ui.label("").classes("text-sm").mark("info")
         text = ui.textarea("Addresses").props("readonly outlined autogrow").classes("w-full").mark("addresses")
         search = ui.input("Filter the list").props("clearable dense").classes("w-80")

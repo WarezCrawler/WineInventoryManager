@@ -7,6 +7,7 @@ from winedb.backup import backup_database, backup_folder, database_file, list_ba
 
 from winedb.settings import KEYS, load_settings, settings_path, update_settings
 from winedb.validation import ValidationError
+from winedb.ui.tabs import MENU, close_tab, restart
 
 # (key, caption, help, multi-line)
 FIELDS = (
@@ -32,7 +33,7 @@ def settings_page():
     with ui.header().classes("items-center"):
         ui.label("Advanced settings").classes("text-xl font-bold")
         ui.space()
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
     try:
         stored = load_settings()
     except ValueError as e:              # a broken file is never overwritten (every file in the data folder is protected)
@@ -58,7 +59,7 @@ def settings_page():
         with ui.row():                   # layout (owner): the buttons above the form
             save = ui.button("Save").props("no-caps")
             undo = ui.button("Undo").props("no-caps flat")
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
         ui.label(f"File: {settings_path()}").classes("text-xs opacity-70")
         problems = ui.label("").classes("text-negative")
         inputs = {}
@@ -120,7 +121,7 @@ def settings_page():
             show_backups()
         ui.notify(f"The backup {backup['name']} is restored. The database as it was is saved as {automatic.name}.",
                   type="positive", close_button="OK", timeout=0)
-        ui.navigate.to("/")              # every screen loads the restored data
+        await restart()                  # all tabs close; every screen loads the restored data
 
     async def on_backup() -> None:
         backup_button.disable()

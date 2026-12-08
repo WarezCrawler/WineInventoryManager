@@ -46,9 +46,9 @@ def test_adding_and_removing_stock_changes_on_hand(conn):
     assert on_hand(conn, 11, 1) == before + 4
 
 
-# --- add_movement() and recent_movements() (design doc §5.5, step 6) ---
+# --- add_movement() and movement_history() (design doc §5.5, step 6) ---
 
-from winedb.stock import add_movement, recent_movements  # noqa: E402
+from winedb.stock import SALE, STOCK_CHANGE, add_movement, movement_history  # noqa: E402
 from winedb.validation import ValidationError, is_timestamp  # noqa: E402
 
 
@@ -102,14 +102,27 @@ def test_an_empty_comment_is_stored_as_null(master):
     assert master.execute("SELECT comment FROM stock_transactions WHERE stock_line_id = ?", (line,)).fetchone()[0] is None
 
 
-def test_recent_movements_newest_first(master):
-    master.execute("INSERT INTO stock_transactions (item_id, warehouse_id, quantity, created_at) VALUES (11, 1, 12, '2013-06-21 00:00:05')")
-    master.execute("INSERT INTO stock_transactions (item_id, warehouse_id, quantity, created_at) VALUES (11, 1, 1, NULL)")
+def test_movement_history_has_the_movements_and_sales_with_the_stock_after_each(master):
+    master.executescript("""
+        INSERT INTO stock_transactions (item_id, warehouse_id, quantity, created_at) VALUES (11, 1, 12, '2013-06-21 00:00:05');
+        UPDATE invoice_header SET invoice_date = '2015-05-05' WHERE invoice_id = 3;
+        INSERT INTO invoice_lines (item_id, warehouse_id, invoice_id, quantity, created_at, is_deleted) VALUES
+            (11, 1, 1, 3, '2014-01-01 10:00:00', 0),
+            (11, 1, 1, 9, '2014-01-02 10:00:00', 1),
+            (11, 1, 2, 100, '2014-01-03 10:00:00', 0),
+            (11, 1, 3, 2, NULL, 0),
+            (11, 2, 1, 7, '2014-01-01 10:00:00', 0);
+    """)
     add_movement(master, 11, 1, -1, created_at="2026-11-21 08:00:00")
-    rows = recent_movements(master, 11, 1)
-    # Newest first; rows without a date (the fixture has one: 5) come last, newest of them first.
-    assert [r["quantity"] for r in rows] == [-1, 12, 1, 5]
-    assert len(recent_movements(master, 11, 1, limit=2)) == 2
+    rows = movement_history(master, 11, 1)
+    # Newest first. The movement without a date (the fixture has one: 5) is the oldest. The sale without a line
+    # date has its invoice date. Cancelled lines (9), deleted invoices (100) and other warehouses (7) are out.
+    assert [(r["movement_kind"], r["quantity"], r["stock_after"], r["invoice_id"]) for r in rows] == [
+        (STOCK_CHANGE, -1, 11, None), (SALE, -2, 12, 3), (SALE, -3, 14, 1), (STOCK_CHANGE, 12, 17, None),
+        (STOCK_CHANGE, 5, 5, None)]
+    assert rows[0]["stock_after"] == on_hand(master, 11, 1)          # the running total ends at the stock
+    assert len({r["key"] for r in rows}) == len(rows)
+    assert movement_history(master, 12, 1) == []
 
 
 # --- wines offered on the stock change screen (owner decision 2026-11-21) ---
