@@ -45,9 +45,9 @@ def test_add_a_wine_with_all_fields(conn):
 def test_a_new_wine_needs_code_name_and_vintage_and_a_unique_code(conn):
     with pytest.raises(ValidationError) as e:
         save_wine(conn, {**WINE, "item_code": " ", "name": "", "vintage": "x", "mature_year": 2012.5})
-    assert e.value.fields == {"item_code": "Enter the wine code.", "name": "Enter the name.",
+    assert e.value.fields == {"item_code": "Enter the item code.", "name": "Enter the name.",
                               "vintage": "Enter the vintage as a number.", "mature_year": "Enter the mature year as a whole number."}
-    with pytest.raises(ValidationError, match="Another wine .id 1. has the code a1"):
+    with pytest.raises(ValidationError, match="Another item .id 1. has the code a1"):
         save_wine(conn, {**WINE, "item_code": "a1"})                 # upper and lower case are the same
     with pytest.raises(ValidationError, match="Enter the vintage"):
         save_wine(conn, {"item_code": "X", "name": "Y"})             # a missing field counts as empty
@@ -98,10 +98,10 @@ def test_price_rules(conn):
     with pytest.raises(ValidationError) as e:
         save_sales_price(conn, 1, {"price_type": "", "sales_price": "", "vat_rate": 1})
     assert e.value.fields == {"sales_price": "Enter the sales price.", "vat_rate": "Enter the VAT rate from 0 % to under 100 %."}
-    with pytest.raises(ValidationError, match="Choose a wine first"):
+    with pytest.raises(ValidationError, match="Choose an item first"):
         save_cost_price(conn, 99, {"cost_price": 10})
     other = save_sales_price(conn, 2, {"sales_price": 10, "vat_rate": 0.25})
-    with pytest.raises(ValidationError, match="not a price of wine 1"):
+    with pytest.raises(ValidationError, match="not a price of item 1"):
         delete_sales_price(conn, 1, other)                                       # a price of another wine
 
 

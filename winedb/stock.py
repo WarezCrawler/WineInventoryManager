@@ -63,7 +63,7 @@ def _check(conn: sqlite3.Connection, item_id, warehouse_id, quantity, comment, c
     """Check one stock movement. Return (problems, cleaned values) without writing anything."""
     problems = []
     if item_id is None or not conn.execute("SELECT 1 FROM items WHERE item_id = ?", (item_id,)).fetchone():
-        problems.append("Choose a wine.")
+        problems.append("Choose an item.")
     if warehouse_id is None or not conn.execute(
             "SELECT 1 FROM warehouses WHERE warehouse_id = ?", (warehouse_id,)).fetchone():
         problems.append("Choose a warehouse.")

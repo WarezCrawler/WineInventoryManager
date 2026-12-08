@@ -72,7 +72,7 @@ def stock_report_page():
              "bottle_size", "item_code", "quantity"), right=("quantity",)),
                          rows=[], row_key="key", pagination=50)
         table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
-        _edit_icon(table, "Open a stock change for this wine in this warehouse",
+        _edit_icon(table, "Open a stock change for this item in this warehouse",
                    lambda row: f"/stock-change?wine_id={row['item_id']}"
                                + (f"&warehouse_id={row['warehouse_id']}" if row["warehouse_id"] is not None else ""))
         column_chooser(table, "stock_report")
@@ -87,8 +87,8 @@ def stock_report_page():
         table.rows = rows
         zero_button.text = "Hide stock 0" if zero else "Show stock 0"
         zero_button.props(f"icon={'visibility_off' if zero else 'visibility'}", remove="icon")
-        info.text = ("The wines that are not discontinued, by warehouse and type, "
-                     + ("also with stock 0 (a wine without any stock movement is listed as "
+        info.text = ("The items that are not discontinued, by warehouse and type, "
+                     + ("also with stock 0 (an item without any stock movement is listed as "
                         f"\"{NO_MOVEMENTS}\"). " if zero else "with a stock other than 0. ")
                      + "Lines of deleted invoices do not count.")
 
@@ -137,7 +137,7 @@ def excel_export_page():
         with ui.row():
             create = ui.button("Create Excel file", icon="table_view").props("no-caps")
             ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
-        ui.label(f"{len(rows):,} rows: every stock movement and every invoice line, with the wine, the warehouse, "
+        ui.label(f"{len(rows):,} rows: every stock movement and every invoice line, with the item, the warehouse, "
                  "the invoice and the customer. A sale has a negative quantity. Lines of deleted invoices and "
                  "cancelled lines are left out. The file is saved in the folder \"exports\" in the data folder "
                  "and opened.").classes("text-sm")

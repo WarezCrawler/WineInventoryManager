@@ -6,8 +6,8 @@ LABELS = {
     "customer_id": "Customer no.",
     "customer_name": "Customer name",
     "is_deleted": "Deleted",
-    "item_id": "Wine",
-    "item_code": "Wine code",
+    "item_id": "Item",
+    "item_code": "Item code",
     "name": "Name",
     "vintage": "Vintage",
     "producer": "Producer",
@@ -36,7 +36,7 @@ LABELS = {
     "city": "City",
     "phone": "Phone",
     "total_quantity": "Bottles",
-    "wine_count": "Wines",
+    "wine_count": "Items",
     "invoice_total_ex_vat": "Total excl. VAT",
     "region": "Region",
     "drink_by_year": "Drink by (year)",
@@ -52,7 +52,7 @@ LABELS = {
     # Columns of the mass registration preview (not database columns)
     "line": "Line",
     "warehouse": "Warehouse",
-    "wine": "Wine",
+    "wine": "Item",
     "status": "Check",
 }
 

@@ -80,7 +80,7 @@ STOCK_CHANGE, SALE = "Stock change", "Sale"
 # (column, heading) in the order of the Excel file. The values of the Access query, in British English.
 EXPORT_COLUMNS = (
     ("change_type", "Change type"), ("source_id", "Movement or line no."), ("date", "Date"),
-    ("item_id", "Wine no."), ("item_code", "Wine code"), ("name", "Name"), ("vintage", "Vintage"),
+    ("item_id", "Item no."), ("item_code", "Item code"), ("name", "Name"), ("vintage", "Vintage"),
     ("country", "Country"), ("producer", "Producer"), ("region", "Region"), ("item_type", "Type"),
     ("bottle_size", "Bottle size"), ("drink_by_year", "Drink by (year)"), ("mature_year", "Mature from (year)"),
     ("is_discontinued", "Discontinued"), ("warehouse_id", "Warehouse no."), ("warehouse_name", "Warehouse"),
@@ -217,7 +217,7 @@ def consistency_check(conn: sqlite3.Connection, rows: list[dict] | None = None) 
         ("Rows: stock movements + invoice lines − lines left out (deleted invoices, cancelled lines)",
          movements + lines - left_out, len(rows),
          f"{movements} movements + {lines} lines − {left_out} left out"),
-        ("Quantity: the total stock of all wines in all warehouses", stock, export_quantity, ""),
+        ("Quantity: the total stock of all items in all warehouses", stock, export_quantity, ""),
         ("Sales excl. VAT: the sum of the invoice lines", round(sales, 2), round(export_sales, 2), ""),
     ]
     return [{"check": c, "expected": e, "found": f, "ok": e == f, "detail": d} for c, e, f, d in checks]

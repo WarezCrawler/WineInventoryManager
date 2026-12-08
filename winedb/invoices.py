@@ -279,7 +279,7 @@ def _line_values(conn: sqlite3.Connection, values: dict) -> tuple[list[str], dic
     problems, clean = [], {}
     item = values.get("item_id")
     if item in (None, "") or not conn.execute("SELECT 1 FROM items WHERE item_id = ?", (item,)).fetchone():
-        problems.append("Choose a wine.")
+        problems.append("Choose an item.")
     clean["item_id"] = item
     warehouse = values.get("warehouse_id")
     if warehouse in (None, "") or not conn.execute("SELECT 1 FROM warehouses WHERE warehouse_id = ?", (warehouse,)).fetchone():

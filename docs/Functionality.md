@@ -75,3 +75,4 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 10.5 All front-end code lives in one folder (`winedb/ui`), the only place that uses the UI libraries, so the UI toolkit can be replaced without touching the data and business code (checked by a test): **Done**
 - 10.6 Show or hide the columns of each list; the choice is remembered in `data\columns.json`: **Done**
 - 10.7 Copy and paste: any text and table cell can be selected and copied (Ctrl+C) in the program window; the "Copy" button of each list copies the rows that pass the filter, with the shown columns, to paste into Excel: **Done**
+- 10.8 The screens call the products "items", not "wines" (owner, 2026-12-08; the stock also holds products that are not wine). An item picker shows the code, the name, the vintage, the type and the size, for example "TBeGr_HA11 – Grauburgunder 2011 (Hvid, Alm)": **Done**

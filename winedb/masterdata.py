@@ -47,14 +47,14 @@ def resolve_item(conn: sqlite3.Connection, key: str) -> tuple[dict | None, str |
     If a number is the id of one wine and the code of another wine, the key is ambiguous and refused."""
     key = (key or "").strip()
     if not key:
-        return None, "Enter a wine id or code."
+        return None, "Enter an item id or code."
     by_code = find_item_by_code(conn, key)
     by_id = get_item(conn, int(key)) if key.isdigit() else None
     if by_id and by_code and by_id["item_id"] != by_code["item_id"]:
-        return None, (f"'{key}' is the id of wine {by_id['item_code']} and the code of another wine "
+        return None, (f"'{key}' is the id of item {by_id['item_code']} and the code of another item "
                       f"(id {by_code['item_id']}). Use the code.")
     item = by_id or by_code
-    return (item, None) if item else (None, f"No wine has the id or code '{key}'.")
+    return (item, None) if item else (None, f"No item has the id or code '{key}'.")
 
 
 CUSTOMER_COLUMNS = ("customer_id", "customer_name", "address", "postal_code", "city", "phone", "is_hidden")
@@ -80,7 +80,7 @@ def get_customer(conn: sqlite3.Connection, customer_id) -> dict | None:
 # fields whose value changed, so an old row from Access that breaks a rule can still be edited.
 
 WINE_SPEC = {
-    "item_code": ("text", "wine code", True), "name": ("text", "name", True), "vintage": ("whole", "vintage", True),
+    "item_code": ("text", "item code", True), "name": ("text", "name", True), "vintage": ("whole", "vintage", True),
     "producer": ("text", "producer", False), "country": ("text", "country", False), "region": ("text", "region", False),
     "item_type": ("text", "type", False), "bottle_size": ("text", "bottle size", False),
     "drink_by_year": ("whole", "drink-by year", False), "mature_year": ("whole", "mature year", False),
@@ -213,7 +213,7 @@ def save_wine(conn: sqlite3.Connection, values: dict, item_id=None) -> int:
             other = conn.execute("SELECT item_id FROM items WHERE item_code = ? COLLATE NOCASE AND item_id IS NOT ?",
                                  (code, item_id)).fetchone()
             if other:
-                fields["item_code"] = f"Another wine (id {other[0]}) has the code {code}."
+                fields["item_code"] = f"Another item (id {other[0]}) has the code {code}."
     return _save(conn, "items", "item_id", WINE_SPEC, values, item_id, check)
 
 
@@ -226,13 +226,13 @@ def set_wine_discontinued(conn: sqlite3.Connection, item_id, discontinued: bool)
 
 def _wine_must_exist(conn: sqlite3.Connection, item_id) -> None:
     if item_id in (None, "") or not conn.execute("SELECT 1 FROM items WHERE item_id = ?", (item_id,)).fetchone():
-        raise ValidationError(["Choose a wine first."])
+        raise ValidationError(["Choose an item first."])
 
 
 def _price_of_wine(conn: sqlite3.Connection, table: str, key: str, price_id, item_id) -> None:
     row = conn.execute(f"SELECT item_id FROM {table} WHERE {key} = ?", (price_id,)).fetchone()
     if row is None or row[0] != item_id:
-        raise ValidationError([f"Price {price_id} is not a price of wine {item_id}."])
+        raise ValidationError([f"Price {price_id} is not a price of item {item_id}."])
 
 
 def save_sales_price(conn: sqlite3.Connection, item_id, values: dict, sales_price_id=None) -> int:

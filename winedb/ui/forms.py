@@ -45,7 +45,7 @@ class Flag:
 @dataclass
 class Screen:
     title: str
-    noun: str                       # "wine", "customer", "warehouse"
+    noun: str                       # "item", "customer", "warehouse"
     key: str                        # the id column
     columns: list[str]              # the list columns
     fields: list[Field]
@@ -55,6 +55,7 @@ class Screen:
     flag: Flag | None = None
     no_delete_text: str = ""        # shown when the screen has no delete
     extra: Callable | None = None   # extra(): builds more UI below the panel; returns show(row_id or None)
+    list_key: str | None = None     # the name of the list in columns.json; None = "<noun>_list"
     rows: list | None = None        # the layout: rows of field names, 3 columns (a field alone spans the row);
                                     # None = all fields in 2 columns. Toggle fields are in the button row.
 
@@ -223,7 +224,7 @@ def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = 
                for c in s.columns]
     grid = ui.table(columns=columns, rows=[], row_key=s.key, selection="single", pagination=12).props("dense").mark("list")
     grid.classes("w-full").bind_filter_from(search, "value")
-    column_chooser(grid, f"{s.noun}_list")
+    column_chooser(grid, s.list_key or f"{s.noun}_list")
     watch_marks(inputs)
 
     def flagged_rows(rows):

@@ -73,7 +73,7 @@ def test_check_reports_every_problem_with_its_line(conn):
     assert len(rows) == 1
     assert [p["status"] for p in preview] == ["OK", "Problem", "Problem", "Problem"]
     assert any(p.startswith("Line 2: no warehouse") for p in problems)
-    assert any(p.startswith("Line 2: no wine has") for p in problems)
+    assert any(p.startswith("Line 2: no item has") for p in problems)
     assert any(p.startswith("Line 2: the quantity '0'") for p in problems)
     assert any(p.startswith("Line 3:") and "Use the code" in p for p in problems)
     assert any(p.startswith("Line 3: the quantity '1.5'") for p in problems)
@@ -99,7 +99,7 @@ def test_one_bad_row_saves_nothing(conn):
     with pytest.raises(ValidationError) as e:
         add_movements(conn, [{"warehouse_id": 1, "item_id": 216, "quantity": 6},
                              {"warehouse_id": 1, "item_id": 999, "quantity": 0}])
-    assert e.value.problems == ["Row 2: Choose a wine.",
+    assert e.value.problems == ["Row 2: Choose an item.",
                                 "Row 2: Enter a whole number other than 0 as the quantity (negative to remove stock)."]
     assert stock_rows(conn) == []
 

@@ -113,7 +113,7 @@ def test_every_historical_line_entered_again_gives_the_stored_amounts(tmp_path):
         c.close()
     assert mismatches == []
     assert all(cases.values()), cases
-    allowed = ("quantity other than 0", "Enter the quantity", "Choose a warehouse", "Choose a wine")
+    allowed = ("quantity other than 0", "Enter the quantity", "Choose a warehouse", "Choose an item")
     assert all(any(reason in why for reason in allowed) for _, why in refused), refused
     print(f"\n{len(old) - len(refused)} lines entered again, 0 mismatches; {len(refused)} refused by the new rules; cases {cases}")
 

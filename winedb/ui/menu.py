@@ -15,7 +15,7 @@ NO_CUSTOMER = "(no customer)"
 # invoice and is set up in menu_page(). The price lists are part of the wine screen (step 10).
 STOCK_BUTTONS = [("Stock change", "/stock-change"), ("Mass stock registration", "/stock-mass")]
 PRICE_BUTTONS = [("Sales price list", "/wines"), ("Cost price list", "/wines")]
-MASTER_DATA_BUTTONS = [("Wine list", "/wines"), ("Maintain customers", "/customers"), ("Warehouses", "/warehouses")]
+MASTER_DATA_BUTTONS = [("Item list", "/wines"), ("Maintain customers", "/customers"), ("Warehouses", "/warehouses")]
 # The Access reports and tools, all built in version 1.x. "Excel export" also shows the consistency check.
 REPORT_BUTTONS = [("Customer list", "/customer-list"), ("Stock report", "/stock-report"),
                   ("Export mailing list", "/mailing-list"), ("Excel export", "/excel-export"),
