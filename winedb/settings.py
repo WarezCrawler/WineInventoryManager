@@ -12,6 +12,7 @@ Keys:
   logo_file            the company logo, a .png or .svg file; a name alone is looked up in the data folder
   header_colour        the background colour of the heading bar on every screen, as #RRGGBB or #RGB (for
                        example the background of the logo); empty = the standard blue. Read at start.
+  backup_folder        folder for database backups (backup.py); empty = the folder "backups" in the data folder
 """
 import json
 import os
@@ -22,7 +23,7 @@ from pathlib import Path
 from winedb.config import app_dir, data_dir
 
 KEYS = ("invoice_address", "invoice_bank_details", "invoice_payment_terms", "invoice_pdf_folder", "logo_file",
-        "header_colour")
+        "header_colour", "backup_folder")
 LOGO_TYPES = (".png", ".svg")
 
 
@@ -92,6 +93,8 @@ def _setting_problem(key: str, value: str) -> str | None:
         return None
     if key == "invoice_pdf_folder" and not Path(value).is_dir():
         return f"The PDF folder does not exist: {value}. Create it first, or leave the field empty."
+    if key == "backup_folder" and not Path(value).is_dir():
+        return f"The backup folder does not exist: {value}. Create it first, or leave the field empty."
     if key == "logo_file":
         if Path(value).suffix.lower() not in LOGO_TYPES:
             return "The logo must be a .png or .svg file."
@@ -112,7 +115,8 @@ def update_settings(changes: dict[str, str], path: Path | str | None = None) -> 
     for key, value in changes.items():
         if key not in KEYS:
             raise ValueError(f"Unknown setting: {key}")
-        clean[key] = (value or "").strip().strip('"') if key in ("invoice_pdf_folder", "logo_file", "header_colour") \
+        clean[key] = (value or "").strip().strip('"') if key in ("invoice_pdf_folder", "logo_file", "header_colour",
+                                                                 "backup_folder") \
             else (value or "").strip()
     problems = [p for p in (_setting_problem(k, v) for k, v in clean.items() if v != current[k]) if p]
     if problems:

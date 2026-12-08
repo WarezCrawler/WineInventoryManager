@@ -70,7 +70,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 ## 10. Program
 - 10.1 Table browser: lists the tables and shows their rows: **Done**
 - 10.2 Runs as a Windows program (`build.ps1`, own window): **Done**
-- 10.3 Backup routine and logins: **Later**
+- 10.3 Database backup (Advanced settings, "Back up the database now": a checked copy, also while the program is open, to `dataackups` or the setting `backup_folder`; the screen lists the backups and says how to restore): **Done**. Logins: **Later**
 - 10.4 User-friendly column names in the front-end, in every list, grid and form (for example "Customer name" instead of `customer_name`, "Amount excl. VAT" instead of `amount_ex_vat`). The database names stay technical; the labels are defined in one place, so a name can be changed without touching the screens. The labels are in `winedb/ui/labels.py`, and every screen uses them. The table browser (a technical view of the tables) shows the database names: **Done**
 - 10.5 All front-end code lives in one folder (`winedb/ui`), the only place that uses the UI libraries, so the UI toolkit can be replaced without touching the data and business code (checked by a test): **Done**
 - 10.6 Show or hide the columns of each list; the choice is remembered in `data\columns.json`: **Done**

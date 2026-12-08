@@ -870,6 +870,21 @@ async def test_excel_export_shows_the_check_and_creates_the_file(screen: User, d
     assert opened[0].is_file()
 
 
+async def test_settings_screen_backs_up_the_database(screen: User, db):
+    await screen.open("/settings")
+    await screen.should_see("Database backup")
+    assert main_list_rows(screen, "backups") == []
+    screen.find(kind=ui.button, content="Back up the database now").click()
+    await screen.should_see("The database is backed up.")
+    files = list((db.parent / "backups").glob("wine_inventory backup *.db"))
+    assert len(files) == 1
+    assert [r["name"] for r in main_list_rows(screen, "backups")] == [files[0].name]
+
+
+def main_list_rows(user: User, marker: str) -> list[dict]:
+    return user.find(marker=marker).elements.pop().rows
+
+
 async def test_settings_screen_saves_a_change_and_reports_a_problem(screen: User, db):
     await screen.open("/settings")
     screen.find(marker="invoice_payment_terms").elements.pop().value = "8 days"
