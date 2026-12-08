@@ -5,7 +5,7 @@ This page shows the plan on one page: what each version contains, in which order
 | Version | Goal | Status |
 |---|---|---|
 | **1** | Replace the Access app. Copy its functions and data with minimal change. | **Released as v1.0.0** (2026-11-28, [release notes](Release_Notes.md)). The import of the live Access file follows. |
-| **1.x** | The Access functions that are not in version 1 (backlog). | Done on `develop` (all six items); release as v1.1.0 next |
+| **1.x** | The Access functions that are not in version 1 (backlog). | Done on `develop` (all six items, backup and restore, changes from testing); release as v1.1.0 next |
 | **2** | Modules, a real stock ledger, stock count, orders and deliveries. | Designed, not started |
 | **3** | Accounting, with accounts receivable and banking as optional modules. | Outline only |
 
@@ -78,6 +78,10 @@ The Access functions that are not in version 1, in about this order of priority 
 4. Stock report and customer list: **done**, on screen only (owner, 2026-12-08), no PDF. The stock report uses the stock of the app, so lines of deleted invoices do not count (difference 4).
 5. Excel export: **done**, as an `.xlsx` file (owner, 2026-12-08) in `data\exports`. Difference from Access: one row per stock movement and per invoice line, with its number; Access grouped equal rows of the same day. Cancelled lines are left out, like the lines of deleted invoices.
 6. Consistency check: **done**, on the Excel export screen. It checks the export against the tables: the rows, the total stock and the sales excl. VAT.
+
+**Also in version 1.1.0 (owner, 2026-12-08):**
+- Database backup and restore on the Advanced settings screen. A restore needs the typed word "restore" and makes an automatic backup first ([design doc §6.7](Vinlager_Python_SQLite_Design.md)).
+- Changes from testing: a filter on the main page; edit icons on the customer list and the stock report; "Show stock 0" on the stock report; ticking customers on the mailing list; copy and paste in every list; "item" instead of "wine" on the screens; no word "Code" in the item pickers.
 
 The stock import (mass registration) moved into version 1, step 6, the invoice PDF into step 9, and the master data screens and reopening an invoice into step 10 (owner, 2026-11-25: simple editing of the lists is needed for the app to work; a dedicated master data module comes later).
 
