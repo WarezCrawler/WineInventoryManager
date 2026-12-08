@@ -723,6 +723,25 @@ async def test_reopen_a_closed_invoice_from_the_invoice_screen(screen: User, db)
     assert header_row(db, 2)["is_closed"] == 0
 
 
+async def test_copy_an_invoice_from_the_invoice_screen(screen: User, db):
+    await screen.open("/invoice/1")
+    screen.find(kind=ui.button, content="Copy invoice").click()
+    await screen.should_see("Copy invoice 1")
+    picker = screen.find(marker="copy-customer").elements.pop()
+    assert picker.value == 7                                              # the same customer by default
+    screen.find(marker="confirm-copy").click()
+    await screen.should_see("Invoice 5 is a copy of invoice 1.")
+    assert header_row(db, 5)["customer_id"] == 7 and header_row(db, 5)["is_closed"] == 0
+    assert query(db, "SELECT item_id, quantity, amount_incl_vat FROM invoice_lines WHERE invoice_id = 5") == [(10, 2, 200)]
+
+
+async def test_a_closed_invoice_can_be_copied_but_a_new_one_cannot(screen: User):
+    await screen.open("/invoice/2")
+    assert element(screen, ui.button, "Copy invoice").enabled
+    await screen.open("/invoice/new")
+    assert not element(screen, ui.button, "Copy invoice").enabled
+
+
 async def test_open_invoice_has_no_reopen_button(screen: User):
     await screen.open("/invoice/1")
     await screen.should_see("Close invoice")

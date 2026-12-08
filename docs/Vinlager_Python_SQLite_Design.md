@@ -399,7 +399,7 @@ The numbers in the checks come from an old copy of the Access data (see "Old cop
 
 These functions of the Access app come after v1, in about this order of priority. The invoice PDF moved into v1 (step 9), and the master data screens and reopening an invoice into step 10. Specification: `export/report_spec/rFaktura.spec.json`; reference PDFs: `export/reference_invoices/`.
 
-1. **Copy an invoice** (`DBCopyFakt`). It copies the header with a new customer, today's date, and `is_closed`, `warehouse_id` and `hide_subtotals`. It copies the invoice lines with today's date.
+1. **Copy an invoice** (`DBCopyFakt`). **Done (version 1.x).** Access copies the header with a new customer, today's date, and `is_closed`, `warehouse_id` and `hide_subtotals`. It copies the invoice lines with today's date and all their values unchanged. The new app does the same (`invoices.copy_invoice`), with three owner decisions (2026-12-08): the copy is always open, also when the source is closed; the line prices, cost, VAT, discount and amounts are copied unchanged, not taken from the current price list; the comment stays empty (the Access comment "Oprettet som kopi af faktura N" was commented out). Cancelled lines are not copied. Only the customer is checked.
 2. **Mail list export.** The export selects customers with `on_mailing_list = 1 AND is_hidden = 0 AND email <> ''`; 128 customers match.
 3. **Settings screen** for `settings.json`, including the PDF folder.
 4. **Stock report** (`qVinliste`) and **customer list** (`rKundeListe`).

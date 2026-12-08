@@ -4,7 +4,7 @@ from datetime import date
 from nicegui import ui
 
 from winedb.db import connect
-from winedb.invoices import close, create_header, get_header, reopen, set_deleted, update_header
+from winedb.invoices import close, copy_invoice, create_header, get_header, reopen, set_deleted, update_header
 from winedb.masterdata import get_customer, list_customers, list_warehouses
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
@@ -78,6 +78,8 @@ def _invoice_page(invoice_id: int | None) -> None:
             close_button.set_visibility(not closed)
             reopen_button.set_visibility(closed)
             lines = ui.button("Open lines").props("no-caps flat")
+            copy_button = ui.button("Copy invoice").props("no-caps flat").tooltip(
+                "A new open invoice with the same lines, for a customer you choose, dated today")
             ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
         problems = ui.label("").classes("text-negative")
         customer = ui.select({c["customer_id"]: _customer_text(c) for c in customers}, label="Customer (type to search)",
@@ -104,6 +106,7 @@ def _invoice_page(invoice_id: int | None) -> None:
     if invoice_id is None:
         close_button.disable()
         lines.disable()
+        copy_button.disable()
 
     def show_customer() -> None:
         c = by_id.get(customer.value)
@@ -196,6 +199,33 @@ def _invoice_page(invoice_id: int | None) -> None:
         ui.notify(f"Invoice {invoice_id} is open again.", type="positive")
         ui.navigate.to(f"/invoice/{invoice_id}")
 
+    async def on_copy() -> None:
+        with ui.dialog() as dialog, ui.card().classes("w-[32rem] max-w-full"):
+            ui.label(f"Copy invoice {invoice_id}").classes("text-lg font-bold")
+            ui.label("The copy is a new open invoice dated today, with the saved lines of this invoice and their prices. "
+                     "Cancelled lines are not copied.").classes("text-sm")
+            target = ui.select({c["customer_id"]: _customer_text(c) for c in customers}, label="Customer (type to search)",
+                               with_input=True, value=stored["customer_id"] if stored["customer_id"] in by_id else None
+                               ).classes("w-full").mark("copy-customer")
+            with ui.row():
+                ui.button("Copy", on_click=lambda: dialog.submit(target.value)).props("no-caps").mark("confirm-copy")
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("no-caps flat").mark("cancel-copy")
+        customer_id = await dialog
+        dialog.delete()
+        if customer_id is None:
+            return
+        conn = connect()
+        try:
+            number = copy_invoice(conn, invoice_id, customer_id)
+        except ValidationError as e:
+            problems.text = " ".join(e.problems)
+            return
+        finally:
+            conn.close()
+        ui.notify(f"Invoice {number} is a copy of invoice {invoice_id}.", type="positive")
+        ui.navigate.to(f"/invoice/{number}")
+
+    copy_button.on_click(on_copy)
     reopen_button.on_click(on_reopen)
     customer.on_value_change(lambda _: show_customer())
     deleted.on_value_change(on_deleted_change)

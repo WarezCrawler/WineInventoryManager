@@ -169,6 +169,42 @@ def reopen(conn: sqlite3.Connection, invoice_id: int) -> None:
         conn.execute("UPDATE invoice_header SET is_closed = 0 WHERE invoice_id = ?", (invoice_id,))
 
 
+# The line columns that a copy takes over unchanged (DBCopyFakt.CopyFakturaContent). `created_at` becomes now.
+COPIED_LINE_COLUMNS = ("item_id", "quantity", "comment", "sales_price", "amount_ex_vat", "amount_incl_vat",
+                       "price_type", "cost_price", "amount_cost", "vat_rate", "warehouse_id", "discount")
+
+
+def copy_invoice(conn: sqlite3.Connection, source_id: int, customer_id) -> int:
+    """Copy an invoice for a customer and return the number of the new invoice (version 1.x, item 1;
+    replaces the Access form fFaktura_CopyExisting and the module DBCopyFakt).
+
+    As in Access: the new header gets the chosen customer, today's date, and the source's warehouse and
+    "hide subtotals"; the lines are copied with their prices, cost, VAT, discount and amounts unchanged.
+    Differences from Access (owner, 2026-12-08): the copy is always open, also when the source is closed,
+    so that it can be checked before it is closed; cancelled lines are not copied; the comment stays empty.
+    Only the customer is checked (validate on write): the copied values were valid when they were stored,
+    and an old row must never stop the copy. Header and lines are written in one transaction."""
+    source = get_header(conn, source_id)
+    if source is None:
+        raise ValidationError([f"Invoice {source_id} does not exist."])
+    problems, clean = _field_problems(conn, {"customer_id": customer_id})
+    if problems:
+        raise ValidationError(problems)
+    columns = ", ".join(COPIED_LINE_COLUMNS)
+    with transaction(conn):
+        cursor = conn.execute(
+            "INSERT INTO invoice_header (customer_id, is_closed, comment, warehouse_id, invoice_date, hide_subtotals, is_deleted)"
+            " VALUES (?, 0, NULL, ?, ?, ?, 0)",
+            (clean["customer_id"], source["warehouse_id"], date_text(date.today()), source["hide_subtotals"] or 0))
+        number = cursor.lastrowid
+        conn.execute(
+            f"INSERT INTO invoice_lines (invoice_id, created_at, {columns})"
+            f" SELECT ?, ?, {columns} FROM invoice_lines"
+            "  WHERE invoice_id = ? AND COALESCE(is_deleted, 0) = 0 ORDER BY sales_line_id",
+            (number, now_text(), source_id))
+    return number
+
+
 def closed_invoices(conn: sqlite3.Connection) -> list[dict]:
     """The closed invoices, newest first, with the customer name and the invoice date (the list of the Access
     form fFaktura_genaaben; a left join, so an invoice without a valid customer is listed too)."""
