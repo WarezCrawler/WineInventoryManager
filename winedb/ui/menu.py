@@ -57,6 +57,7 @@ def menu_page():
         menu = ui.column().classes("w-72 gap-1")
         with ui.column().classes("grow"):
             ui.label("Open invoices").classes("text-lg font-bold")
+            search = ui.input("Filter the list").props("clearable dense").classes("w-80")   # as on Closed invoices
             columns = [{"name": c, "label": label(c), "field": c, "align": "left", "sortable": True}
                        for c in ("invoice_id", "customer_id", "customer_name", "is_deleted")]
             # The overview of the lines (cancelled lines left out). The numbers stay numbers, so they sort.
@@ -69,7 +70,7 @@ def menu_page():
                  ":format": "value => value.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2})"},
             ]
             table = ui.table(columns=columns, rows=_rows(), row_key="invoice_id", selection="single", pagination=20)
-            table.classes("w-full").props("dense")
+            table.classes("w-full").props("dense").bind_filter_from(search, "value")
             column_chooser(table, "open_invoices")
 
         with menu:

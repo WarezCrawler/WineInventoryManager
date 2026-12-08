@@ -92,6 +92,13 @@ async def test_menu_open_invoice_needs_a_selection_and_no_button_is_disabled_for
             if (b.props.get("disable") or not b.enabled) and b.text not in needs_selection] == []
 
 
+async def test_menu_list_of_open_invoices_has_a_filter(screen: User):
+    await screen.open("/")
+    search = screen.find(kind=ui.input, content="Filter the list").elements.pop()
+    search.value = "Ørsted"
+    assert screen.find(ui.table).elements.pop().filter == "Ørsted"     # the list filters on what is typed
+
+
 async def test_menu_stock_change_button_opens_the_screen(screen: User):
     await screen.open("/")
     screen.find("Stock change").click()
