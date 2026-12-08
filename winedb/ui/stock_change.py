@@ -25,7 +25,9 @@ def _whole_number(value) -> int | float | None:
 
 
 @ui.page("/stock-change")
-def stock_change_page():
+def stock_change_page(wine_id: int | None = None, warehouse_id: int | None = None):
+    """`/stock-change?wine_id=10&warehouse_id=1` opens with that wine and warehouse chosen (the edit icon of the
+    stock report)."""
     conn = connect()
     try:
         items = wines_for_stock_change(conn)
@@ -37,6 +39,7 @@ def stock_change_page():
         ui.label("Stock change").classes("text-xl font-bold")
         ui.space()
         ui.link("Mass stock registration", "/stock-mass")
+        ui.link("Stock report", "/stock-report")
         ui.link("Main menu", "/")
 
     # Layout (owner): the buttons, then the form, then the list.
@@ -100,3 +103,9 @@ def stock_change_page():
     for field in (wine, warehouse, quantity):
         field.on_value_change(lambda _: refresh())
     save.on_click(save_change)
+    # Values from the address: only a wine or warehouse that the pickers offer is chosen.
+    if wine_id in wine.options:
+        wine.value = wine_id
+    if warehouse_id in warehouse.options:
+        warehouse.value = warehouse_id
+    refresh()

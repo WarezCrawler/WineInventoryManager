@@ -41,7 +41,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 5.1 Browse the customer table: **Done** (table browser)
 - 5.2 Maintain customers: add, edit, delete (= hide, as Access): **Done** (§6.6)
 - 5.3 Customer list report (on screen; the customers that are not hidden, by name and postal code, as the Access report rKundeListe; the edit icon on a row opens the customer card on the Customers screen): **Done** (§9, version 1.x)
-- 5.4 Mailing list export (menu Reports, "Export mailing list": the addresses separated by "; ", a button that copies them, and the customers below): **Done** (§9, version 1.x)
+- 5.4 Mailing list export (menu Reports, "Export mailing list": the addresses separated by "; ", a button that copies them, and the customers below; tick customers to use only their addresses): **Done** (§9, version 1.x)
 
 ## 6. Wines, prices and warehouses
 - 6.1 Browse the tables (items, prices, warehouses): **Done** (table browser)
@@ -51,7 +51,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 6.5 Maintain warehouses: add, edit (no delete, as Access): **Done** (§6.6)
 
 ## 7. Reports
-- 7.1 Current stock report, including negative stock (on screen; by warehouse and type with the total of each warehouse, wines that are not discontinued and have a stock other than 0, as the Access report rVinliste): **Done** (§9, version 1.x)
+- 7.1 Current stock report, including negative stock (on screen; by warehouse and type with the total of each warehouse, wines that are not discontinued and have a stock other than 0, as the Access report rVinliste; the edit icon on a row opens a stock change for that wine in that warehouse): **Done** (§9, version 1.x)
 - 7.2 Export to Excel (an .xlsx file in `data\exports`, one row per stock movement and per invoice line, as the Access query uVinlager_Excel): **Done** (§9, version 1.x)
 - 7.3 Consistency check (on the Excel export screen: the export against the tables; rows, quantity and sales, as the Access query "Consistency Check"): **Done** (§9, version 1.x)
 
@@ -74,3 +74,4 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 10.4 User-friendly column names in the front-end, in every list, grid and form (for example "Customer name" instead of `customer_name`, "Amount excl. VAT" instead of `amount_ex_vat`). The database names stay technical; the labels are defined in one place, so a name can be changed without touching the screens. The labels are in `winedb/ui/labels.py`, and every screen uses them. The table browser (a technical view of the tables) shows the database names: **Done**
 - 10.5 All front-end code lives in one folder (`winedb/ui`), the only place that uses the UI libraries, so the UI toolkit can be replaced without touching the data and business code (checked by a test): **Done**
 - 10.6 Show or hide the columns of each list; the choice is remembered in `data\columns.json`: **Done**
+- 10.7 Copy and paste: any text and table cell can be selected and copied (Ctrl+C) in the program window; the "Copy" button of each list copies the rows that pass the filter, with the shown columns, to paste into Excel: **Done**

@@ -25,6 +25,22 @@ def _columns(names, right=()) -> list[dict]:
             for c in names]
 
 
+EDIT_COLUMN = {"name": "open", "label": "Edit", "field": "open", "align": "center"}
+
+
+def _edit_icon(table: ui.table, tooltip: str, target) -> None:
+    """An edit icon in the column "open" (EDIT_COLUMN, the first column) of each row. A click opens the page
+    `target(row)`."""
+    table.add_slot("body-cell-open", f"""
+        <q-td :props="props">
+            <q-btn flat dense round size="sm" icon="edit" color="primary"
+                   @click="() => $parent.$emit('open_row', props.row)">
+                <q-tooltip>{tooltip}</q-tooltip>
+            </q-btn>
+        </q-td>""")
+    table.on("open_row", lambda e: ui.navigate.to(target(e.args)))
+
+
 @ui.page("/stock-report")
 def stock_report_page():
     conn = connect()
@@ -50,11 +66,13 @@ def stock_report_page():
             warehouse = ui.select([ALL_WAREHOUSES] + [n for n, _ in totals], value=ALL_WAREHOUSES,
                                   label="Warehouse").classes("w-60")
             search = ui.input("Filter the list").props("clearable dense").classes("w-80")
-        table = ui.table(columns=_columns(("item_id", "warehouse_name", "item_type", "name", "vintage", "country",
-                                           "producer", "region", "bottle_size", "item_code", "quantity"),
-                                          right=("quantity",)),
+        table = ui.table(columns=[EDIT_COLUMN] + _columns(
+            ("item_id", "warehouse_name", "item_type", "name", "vintage", "country", "producer", "region",
+             "bottle_size", "item_code", "quantity"), right=("quantity",)),
                          rows=rows, row_key="key", pagination=50)
         table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
+        _edit_icon(table, "Open a stock change for this wine in this warehouse",
+                   lambda row: f"/stock-change?wine_id={row['item_id']}&warehouse_id={row['warehouse_id']}")
         column_chooser(table, "stock_report")
 
     def show_warehouse() -> None:
@@ -77,19 +95,11 @@ def customer_list_page():
             ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
         ui.label(f"{len(rows)} customers that are not hidden, by name.").classes("text-sm")
         search = ui.input("Filter the list").props("clearable dense").classes("w-80")
-        # The first column holds an edit icon: one click opens the customer card on the Customers screen.
-        columns = [{"name": "open", "label": "Edit", "field": "customer_id", "align": "center"}] + _columns(
+        columns = [EDIT_COLUMN] + _columns(
             ("customer_id", "customer_name", "address", "postal_code", "city", "phone", "email", "on_mailing_list"))
         table = ui.table(columns=columns, rows=rows, row_key="customer_id", pagination=50)
         table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
-        table.add_slot("body-cell-open", r"""
-            <q-td :props="props">
-                <q-btn flat dense round size="sm" icon="edit" color="primary"
-                       @click="() => $parent.$emit('open_customer', props.row.customer_id)">
-                    <q-tooltip>Open the customer card</q-tooltip>
-                </q-btn>
-            </q-td>""")
-        table.on("open_customer", lambda e: ui.navigate.to(f"/customers?customer={e.args}"))
+        _edit_icon(table, "Open the customer card", lambda row: f"/customers?customer={row['customer_id']}")
         column_chooser(table, "customer_list")
 
 

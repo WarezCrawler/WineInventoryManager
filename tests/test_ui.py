@@ -765,11 +765,19 @@ async def test_mailing_list_from_the_menu_shows_and_copies_the_addresses(screen:
     conn.close()
     await screen.open("/")
     screen.find(kind=ui.button, content="Export mailing list").click()
-    await screen.should_see("2 addresses from 2 customers")
+    await screen.should_see("2 addresses from all 2 customers")
     assert screen.find(marker="addresses").elements.pop().value == "bent@example.dk; aeble@example.dk"
     assert [r["customer_id"] for r in main_list(screen).rows] == [8, 7]
     screen.find(kind=ui.button, content="Copy addresses").click()
     await screen.should_see("2 addresses are copied.")
+    # Tick one customer: only that address (owner, 2026-12-08); clear the selection: all again.
+    pick_row(screen, "list", "customer_id", 7)
+    await screen.should_see("1 addresses from the 1 ticked customers")
+    assert screen.find(marker="addresses").elements.pop().value == "aeble@example.dk"
+    screen.find(kind=ui.button, content="Copy addresses").click()
+    await screen.should_see("1 addresses are copied.")
+    screen.find(kind=ui.button, content="Clear the selection").click()
+    await screen.should_see("2 addresses from all 2 customers")
 
 
 # --- Reports, Excel export and settings (version 1.x) ---
@@ -811,7 +819,8 @@ async def test_customer_list_shows_the_customers_that_are_not_hidden(screen: Use
 async def test_customer_list_edit_icon_opens_the_customer_card(screen: User, db):
     await screen.open("/customer-list")
     assert main_list(screen).columns[0]["name"] == "open"                 # the icon is the first column
-    screen.find(marker="list").trigger("open_customer", 7)                # what the browser sends on a click
+    row = next(r for r in main_list(screen).rows if r["customer_id"] == 7)
+    screen.find(marker="list").trigger("open_row", row)                   # what the browser sends on a click
     await screen.should_see("Customer 7")                                 # the Customers screen, with the card
     assert element(screen, ui.input, "Customer name").value == "Æble Ørsted"
     assert [r["customer_id"] for r in main_list(screen).selected] == [7]
@@ -819,6 +828,30 @@ async def test_customer_list_edit_icon_opens_the_customer_card(screen: User, db)
     screen.find(marker="save").click()
     await screen.should_see("Customer 7 is saved.")
     assert query(db, "SELECT city FROM customers WHERE customer_id = 7") == [("Aarhus C",)]
+
+
+async def test_stock_report_edit_icon_opens_a_stock_change_for_the_wine_and_warehouse(screen: User):
+    await screen.open("/stock-report")
+    assert main_list(screen).columns[0]["name"] == "open"
+    row = next(r for r in main_list(screen).rows if r["item_id"] == 10)
+    screen.find(marker="list").trigger("open_row", row)
+    await screen.should_see("On-hand stock: 10")                          # Rosso in Main: 12 in, 2 sold
+    assert element(screen, ui.select, "Wine").value == 10 and element(screen, ui.select, "Warehouse").value == 1
+
+
+async def test_every_list_has_a_copy_button_that_copies_the_filtered_rows(screen: User):
+    await screen.open("/")
+    screen.find(kind=ui.input, content="Filter the list").elements.pop().value = "Ørsted"
+    screen.find(marker="copy-open_invoices").click()
+    await screen.should_see("2 rows are copied.")                         # invoices 4 and 1 (Ørsted), not 3
+
+
+def test_the_program_window_allows_text_selection(db, monkeypatch):
+    app_module = importlib.import_module("winedb.ui.app")
+    monkeypatch.setattr(app_module.ui, "run", lambda **kwargs: None)
+    monkeypatch.setattr(app_module.app.native, "window_args", {})
+    app_module.main([])
+    assert app_module.app.native.window_args["text_select"] is True
 
 
 async def test_customers_screen_with_an_unknown_customer_opens_empty(screen: User):
