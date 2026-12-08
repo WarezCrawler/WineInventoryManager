@@ -4,6 +4,8 @@ hand-made database, so they also run in CI.
 The `user` fixture resets NiceGUI before each test, which removes the pages. The `screen` fixture
 therefore loads the page modules again after that reset."""
 import importlib
+import json
+import sys
 
 import pytest
 from nicegui import ui
@@ -12,7 +14,7 @@ from nicegui.testing import User
 from winedb import __version__
 from winedb.db import connect
 
-PAGE_MODULES = ("winedb.ui.menu", "winedb.ui.stock_change", "winedb.ui.stock_mass", "winedb.ui.invoice_header", "winedb.ui.invoice_lines", "winedb.ui.invoice_preview", "winedb.ui.master_screens", "winedb.ui.closed_invoices", "winedb.ui.mailing_list", "winedb.ui.app")
+PAGE_MODULES = ("winedb.ui.menu", "winedb.ui.stock_change", "winedb.ui.stock_mass", "winedb.ui.invoice_header", "winedb.ui.invoice_lines", "winedb.ui.invoice_preview", "winedb.ui.master_screens", "winedb.ui.closed_invoices", "winedb.ui.mailing_list", "winedb.ui.reports", "winedb.ui.settings_screen", "winedb.ui.app")
 
 
 @pytest.fixture
@@ -81,10 +83,13 @@ async def test_menu_lists_open_invoices_in_english(screen: User):
     ]
 
 
-async def test_menu_open_invoice_needs_a_selection_and_later_buttons_are_disabled(screen: User):
+async def test_menu_open_invoice_needs_a_selection_and_no_button_is_disabled_for_later(screen: User):
     await screen.open("/")
     assert not element(screen, ui.button, "Open invoice lines").enabled
-    assert element(screen, ui.button, "Stock report").props.get("disable") is True
+    # Since version 1.x every Access function is built: no menu button is shown disabled any more.
+    needs_selection = {"Open invoice lines", "Generate invoice"}
+    assert [b.text for b in screen.find(ui.button).elements
+            if (b.props.get("disable") or not b.enabled) and b.text not in needs_selection] == []
 
 
 async def test_menu_stock_change_button_opens_the_screen(screen: User):
@@ -758,6 +763,67 @@ async def test_mailing_list_from_the_menu_shows_and_copies_the_addresses(screen:
     assert [r["customer_id"] for r in main_list(screen).rows] == [8, 7]
     screen.find(kind=ui.button, content="Copy addresses").click()
     await screen.should_see("2 addresses are copied.")
+
+
+# --- Reports, Excel export and settings (version 1.x) ---
+
+async def test_every_report_button_of_the_menu_opens_its_screen(screen: User):
+    for caption, title in (("Customer list", "Customer list"), ("Stock report", "Stock report"),
+                           ("Excel export", "Excel export"), ("Advanced settings", "Advanced settings")):
+        await screen.open("/")
+        assert element(screen, ui.button, caption).enabled
+        screen.find(kind=ui.button, content=caption).click()
+        await screen.should_see(kind=ui.label, content=title)
+
+
+async def test_stock_report_shows_totals_and_filters_by_warehouse(screen: User, db):
+    conn = connect(db)
+    conn.execute("INSERT INTO stock_transactions (item_id, warehouse_id, quantity) VALUES (11, 2, 6)")
+    conn.commit()
+    conn.close()
+    await screen.open("/stock-report")
+    # Rosso: 12 in, 2 sold. "Gone with stock" (30 in the Fridge) is discontinued: left out, as in Access.
+    assert [(r["warehouse_name"], r["name"], r["quantity"]) for r in main_list(screen).rows] == [
+        ("Fridge", "Blanc", 6), ("Main", "Rosso", 10)]
+    await screen.should_see("Fridge: 6 bottles")
+    await screen.should_see("Total: 16 bottles")
+    screen.find(kind=ui.select, content="Warehouse").elements.pop().value = "Main"
+    assert [r["name"] for r in main_list(screen).rows] == ["Rosso"]
+
+
+async def test_customer_list_shows_the_customers_that_are_not_hidden(screen: User, db):
+    conn = connect(db)
+    conn.execute("INSERT INTO customers (customer_id, customer_name, is_hidden, on_mailing_list) VALUES (8, 'Hidden', 1, 0),"
+                 " (9, 'Anna', 0, 1)")
+    conn.commit()
+    conn.close()
+    await screen.open("/customer-list")
+    assert [(r["customer_id"], r["on_mailing_list"]) for r in main_list(screen).rows] == [(9, "Yes"), (7, "")]
+
+
+async def test_excel_export_shows_the_check_and_creates_the_file(screen: User, db, monkeypatch):
+    opened = []
+    monkeypatch.setattr(sys.modules["winedb.ui.reports"], "open_file", opened.append)
+    await screen.open("/excel-export")
+    await screen.should_see("The export matches the tables.")
+    screen.find(kind=ui.button, content="Create Excel file").click()
+    await screen.should_see("The Excel file is created.")
+    assert len(opened) == 1 and opened[0].parent == db.parent / "exports" and opened[0].suffix == ".xlsx"
+    assert opened[0].is_file()
+
+
+async def test_settings_screen_saves_a_change_and_reports_a_problem(screen: User, db):
+    await screen.open("/settings")
+    screen.find(marker="invoice_payment_terms").elements.pop().value = "8 days"
+    screen.find(marker="header_colour").elements.pop().value = "red"
+    screen.find(kind=ui.button, content="Save").click()
+    await screen.should_see("Enter the heading colour as #RRGGBB")
+    assert not (db.parent / "settings.json").exists()                     # nothing written
+    screen.find(marker="header_colour").elements.pop().value = "#7B1E3A"
+    screen.find(kind=ui.button, content="Save").click()
+    await screen.should_see("The settings are saved.")
+    saved = json.loads((db.parent / "settings.json").read_text(encoding="utf-8"))
+    assert (saved["invoice_payment_terms"], saved["header_colour"]) == ("8 days", "#7B1E3A")
 
 
 async def test_open_invoice_has_no_reopen_button(screen: User):

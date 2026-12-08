@@ -1,0 +1,139 @@
+"""Report screens (version 1.x): the stock report (Access rVinliste), the customer list (Access rKundeListe)
+and the Excel export with its consistency check (Access uVinlager_Excel and "Consistency Check"). The reports
+are shown on screen only (owner, 2026-12-08)."""
+from nicegui import run, ui
+
+from winedb.db import connect
+from winedb.reports import (consistency_check, customer_list, export_path, export_rows, stock_report, stock_totals,
+                            write_xlsx)
+from winedb.ui.columns import column_chooser
+from winedb.ui.invoice_preview import open_file
+from winedb.ui.labels import label
+
+ALL_WAREHOUSES = "All warehouses"
+
+
+def _header(title: str) -> None:
+    with ui.header().classes("items-center"):
+        ui.label(title).classes("text-xl font-bold")
+        ui.space()
+        ui.link("Main menu", "/")
+
+
+def _columns(names, right=()) -> list[dict]:
+    return [{"name": c, "label": label(c), "field": c, "align": "right" if c in right else "left", "sortable": True}
+            for c in names]
+
+
+@ui.page("/stock-report")
+def stock_report_page():
+    conn = connect()
+    try:
+        rows = stock_report(conn)
+    finally:
+        conn.close()
+    for r in rows:
+        r["key"] = f"{r['warehouse_id']}-{r['item_id']}"   # one row per wine and warehouse
+    totals = stock_totals(rows)
+    _header("Stock report")
+
+    with ui.column().classes("w-full max-w-6xl"):
+        with ui.row():                       # layout (owner): the buttons above
+            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+        ui.label("The wines that are not discontinued and have a stock other than 0, by warehouse and type. "
+                 "Lines of deleted invoices do not count.").classes("text-sm")
+        with ui.row().classes("gap-6").mark("totals"):
+            for name, total in totals:
+                ui.label(f"{name}: {total:,} bottles").classes("font-bold")
+            ui.label(f"Total: {sum(t for _, t in totals):,} bottles").classes("font-bold")
+        with ui.row().classes("items-center"):
+            warehouse = ui.select([ALL_WAREHOUSES] + [n for n, _ in totals], value=ALL_WAREHOUSES,
+                                  label="Warehouse").classes("w-60")
+            search = ui.input("Filter the list").props("clearable dense").classes("w-80")
+        table = ui.table(columns=_columns(("item_id", "warehouse_name", "item_type", "name", "vintage", "country",
+                                           "producer", "region", "bottle_size", "item_code", "quantity"),
+                                          right=("quantity",)),
+                         rows=rows, row_key="key", pagination=50)
+        table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
+        column_chooser(table, "stock_report")
+
+    def show_warehouse() -> None:
+        table.rows = rows if warehouse.value == ALL_WAREHOUSES else [r for r in rows if r["warehouse_name"] == warehouse.value]
+
+    warehouse.on_value_change(lambda _: show_warehouse())
+
+
+@ui.page("/customer-list")
+def customer_list_page():
+    conn = connect()
+    try:
+        rows = [{**c, "on_mailing_list": "Yes" if c["on_mailing_list"] else ""} for c in customer_list(conn)]
+    finally:
+        conn.close()
+    _header("Customer list")
+
+    with ui.column().classes("w-full max-w-6xl"):
+        with ui.row():
+            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+        ui.label(f"{len(rows)} customers that are not hidden, by name.").classes("text-sm")
+        search = ui.input("Filter the list").props("clearable dense").classes("w-80")
+        table = ui.table(columns=_columns(("customer_id", "customer_name", "address", "postal_code", "city", "phone",
+                                           "email", "on_mailing_list")),
+                         rows=rows, row_key="customer_id", pagination=50)
+        table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
+        column_chooser(table, "customer_list")
+
+
+@ui.page("/excel-export")
+def excel_export_page():
+    conn = connect()
+    try:
+        rows = export_rows(conn)
+        checks = consistency_check(conn, rows)
+    finally:
+        conn.close()
+    _header("Excel export")
+
+    with ui.column().classes("w-full max-w-5xl"):
+        with ui.row():
+            create = ui.button("Create Excel file", icon="table_view").props("no-caps")
+            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+        ui.label(f"{len(rows):,} rows: every stock movement and every invoice line, with the wine, the warehouse, "
+                 "the invoice and the customer. A sale has a negative quantity. Lines of deleted invoices and "
+                 "cancelled lines are left out. The file is saved in the folder \"exports\" in the data folder "
+                 "and opened.").classes("text-sm")
+        result = ui.label("").classes("text-sm").mark("result")
+
+        ui.label("Consistency check").classes("text-lg font-bold mt-4")
+        all_ok = all(c["ok"] for c in checks)
+        ui.label("The export matches the tables." if all_ok else "The export does NOT match the tables. "
+                 "Do not use the file; report the difference.").classes(
+            "font-bold " + ("text-positive" if all_ok else "text-negative")).mark("check-result")
+        check_rows = [{**c, "n": n, "result": "OK" if c["ok"] else "Difference",
+                       "expected": f"{c['expected']:,}", "found": f"{c['found']:,}"} for n, c in enumerate(checks)]
+        ui.table(columns=[{"name": "check", "label": "Check", "field": "check", "align": "left"},
+                          {"name": "expected", "label": "Tables", "field": "expected", "align": "right"},
+                          {"name": "found", "label": "Export", "field": "found", "align": "right"},
+                          {"name": "result", "label": "Result", "field": "result", "align": "left"},
+                          {"name": "detail", "label": "Detail", "field": "detail", "align": "left"}],
+                 rows=check_rows, row_key="n").classes("w-full").props("dense").mark("checks")
+
+    async def on_create() -> None:
+        create.disable()
+        try:
+            target = await run.io_bound(write_xlsx, rows, export_path())
+        except OSError as e:
+            result.text = f"The file could not be written: {e}"
+            result.classes(replace="text-sm text-negative")
+            return
+        finally:
+            create.enable()
+        result.text = f"Saved: {target}"
+        result.classes(replace="text-sm")
+        ui.notify("The Excel file is created.", type="positive")
+        try:
+            open_file(target)
+        except OSError:
+            ui.notify("The file is saved, but it could not be opened. Open it from the folder.", type="warning")
+
+    create.on_click(on_create)

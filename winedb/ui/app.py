@@ -12,7 +12,7 @@ from winedb.db import connect
 from winedb.settings import move_old_files
 from winedb.ui.theme import apply_theme
 from winedb.ui import (closed_invoices, invoice_header, invoice_lines, invoice_preview, mailing_list,  # noqa: F401
-                       master_screens, menu, stock_change, stock_mass)  # noqa: F401  (register the pages)
+                       master_screens, menu, reports, settings_screen, stock_change, stock_mass)  # noqa: F401  (register the pages)
 
 
 def _load(name: str | None):
