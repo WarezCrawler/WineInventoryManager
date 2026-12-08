@@ -32,6 +32,8 @@ Large planned changes (for example the stock ledger) are cut into steps. Each st
 4. Tag the merge commit on `main`: `vX.Y.Z`. Build the program from the tag.
 5. `develop` needs no reset. It already has all the content of `main`. GitHub shows `main` as one commit ahead after a release: that is the merge commit itself. It is harmless.
 
+**Version number:** after a release, the first feature on `develop` sets the next version with `-dev`, for example `1.1.0-dev` (`winedb/__init__.py`). The program shows it, so a `develop` build is never mistaken for the release. The release removes `-dev`.
+
 ## 4. Hotfix
 
 For an error in the released version, when `develop` holds work that is not ready.
@@ -57,7 +59,7 @@ Before the release pull request:
 - All tests pass on `develop`, including the golden tests.
 - A rehearsal: copy a real database (a backup), start the new program on the copy, and check that the upgrade runs and the data is unchanged.
 - The `Functionality.md` status and the README match what is built.
-- The version and the release notes are written.
+- The version (without `-dev`) and the release notes are written.
 
 ## 7. Settings to change (repository and CI)
 
