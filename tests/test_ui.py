@@ -806,6 +806,29 @@ async def test_stock_report_shows_totals_and_filters_by_warehouse(screen: User, 
     assert [r["name"] for r in main_list(screen).rows] == ["Rosso"]
 
 
+async def test_stock_report_button_shows_and_hides_the_lines_with_stock_0(screen: User, db):
+    conn = connect(db)
+    conn.execute("INSERT INTO stock_transactions (item_id, warehouse_id, quantity) VALUES (10, 2, 3), (10, 2, -3)")
+    conn.commit()
+    conn.close()
+    await screen.open("/stock-report")
+    assert [(r["warehouse_name"], r["name"]) for r in main_list(screen).rows] == [("Main", "Rosso")]
+    screen.find(marker="toggle-zero").click()
+    assert [(r["warehouse_name"], r["name"], r["quantity"]) for r in main_list(screen).rows] == [
+        ("Fridge", "Rosso", 0), ("Main", "Rosso", 10), ("(no stock movements)", "Blanc", 0)]
+    await screen.should_see("Hide stock 0")
+    await screen.should_see("Total: 10 bottles")                         # the totals stay the same
+    # The edit icon of a wine without movements opens a stock change for the wine, with no warehouse chosen.
+    blanc = next(r for r in main_list(screen).rows if r["item_id"] == 11)
+    screen.find(marker="list").trigger("open_row", blanc)
+    await screen.should_see("Latest 20 movements")
+    assert element(screen, ui.select, "Wine").value == 11
+    await screen.open("/stock-report")
+    screen.find(marker="toggle-zero").click()
+    screen.find(marker="toggle-zero").click()                             # and hidden again
+    assert [r["name"] for r in main_list(screen).rows] == ["Rosso"]
+
+
 async def test_customer_list_shows_the_customers_that_are_not_hidden(screen: User, db):
     conn = connect(db)
     conn.execute("INSERT INTO customers (customer_id, customer_name, is_hidden, on_mailing_list) VALUES (8, 'Hidden', 1, 0),"

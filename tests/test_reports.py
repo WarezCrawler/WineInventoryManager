@@ -55,6 +55,17 @@ def test_stock_report_is_the_access_report_by_warehouse_type_name(sales):
     assert stock_totals(rows) == [("Fridge", 6), ("Main", 21)]
 
 
+def test_stock_report_can_include_the_lines_with_stock_0(sales):
+    conn, _ = sales
+    conn.execute("INSERT INTO items (item_id, item_code, name, vintage, item_type) VALUES (6, 'F', 'Never moved', 2015, 'Rød')")
+    rows = stock_report(conn, include_zero=True)
+    assert [(r["warehouse_name"], r["name"], r["quantity"]) for r in rows] == [
+        ("Fridge", "Blanc", 6), ("Main", "Amarone", -1), ("Main", "Empty", 0), ("Main", "Rosso", 22),
+        ("(no stock movements)", "Never moved", 0)]                       # no movements: last, no warehouse
+    assert rows[-1]["warehouse_id"] is None
+    assert stock_totals(rows) == [("Fridge", 6), ("Main", 21)]            # the totals do not change
+
+
 def test_customer_list_has_the_customers_that_are_not_hidden_by_name_and_postal_code(conn):
     assert [(c["customer_id"], c["customer_name"]) for c in customer_list(conn)] == [
         (8, "anna"), (10, "Bent"), (7, "Bent")]

@@ -51,7 +51,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 6.5 Maintain warehouses: add, edit (no delete, as Access): **Done** (§6.6)
 
 ## 7. Reports
-- 7.1 Current stock report, including negative stock (on screen; by warehouse and type with the total of each warehouse, wines that are not discontinued and have a stock other than 0, as the Access report rVinliste; the edit icon on a row opens a stock change for that wine in that warehouse): **Done** (§9, version 1.x)
+- 7.1 Current stock report, including negative stock (on screen; by warehouse and type with the total of each warehouse, wines that are not discontinued and have a stock other than 0, as the Access report rVinliste; the button "Show stock 0" also lists the lines with stock 0 and the wines without any stock movement; the edit icon on a row opens a stock change for that wine in that warehouse): **Done** (§9, version 1.x)
 - 7.2 Export to Excel (an .xlsx file in `data\exports`, one row per stock movement and per invoice line, as the Access query uVinlager_Excel): **Done** (§9, version 1.x)
 - 7.3 Consistency check (on the Excel export screen: the export against the tables; rows, quantity and sales, as the Access query "Consistency Check"): **Done** (§9, version 1.x)
 
