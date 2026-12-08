@@ -17,10 +17,16 @@ from winedb.stock import on_hand_table
 # --- Stock report (rVinliste) ---
 
 
-def stock_report(conn: sqlite3.Connection) -> list[dict]:
+NO_MOVEMENTS = "(no stock movements)"
+
+
+def stock_report(conn: sqlite3.Connection, include_zero: bool = False) -> list[dict]:
     """The stock of each wine in each warehouse, as the Access report rVinliste showed it: wines that are not
     discontinued, with a stock other than 0 (the report filter on the quantity, so negative stock is shown).
     Sorted by warehouse, type, name and vintage (the groups of the report).
+
+    `include_zero` (owner, 2026-12-08) also gives the lines with stock 0: a wine whose movements in a warehouse
+    add up to 0, and a wine with no movements at all (warehouse NO_MOVEMENTS, `warehouse_id` None, last).
 
     The stock is the stock of the app (stock.on_hand_table): unlike Access, lines of soft-deleted invoices do
     not count (Roadmap, difference 4)."""
@@ -31,20 +37,26 @@ def stock_report(conn: sqlite3.Connection) -> list[dict]:
     warehouses = {r[0]: r[1] for r in conn.execute("SELECT warehouse_id, warehouse_name FROM warehouses")}
     rows = []
     for (item_id, warehouse_id), quantity in stock.items():
-        if quantity == 0 or item_id not in items:
+        if (quantity == 0 and not include_zero) or item_id not in items:
             continue
         name = warehouses.get(warehouse_id) or f"Warehouse {warehouse_id}"
         rows.append({**items[item_id], "warehouse_id": warehouse_id, "warehouse_name": name, "quantity": quantity})
-    return sorted(rows, key=lambda r: (r["warehouse_name"].casefold(), (r["item_type"] or "").casefold(),
-                                       (r["name"] or "").casefold(), r["vintage"] or 0, r["item_id"]))
+    if include_zero:
+        moved = {item_id for item_id, _ in stock}
+        rows += [{**item, "warehouse_id": None, "warehouse_name": NO_MOVEMENTS, "quantity": 0}
+                 for item_id, item in items.items() if item_id not in moved]
+    return sorted(rows, key=lambda r: (r["warehouse_id"] is None, r["warehouse_name"].casefold(),
+                                       (r["item_type"] or "").casefold(), (r["name"] or "").casefold(),
+                                       r["vintage"] or 0, r["item_id"]))
 
 
 def stock_totals(rows: list[dict]) -> list[tuple[str, int]]:
     """The total quantity of each warehouse in the stock report (the group header of rVinliste), in the order
-    of the report."""
+    of the report. Wines without stock movements are not a warehouse and are left out."""
     totals: dict[str, int] = {}
     for r in rows:
-        totals[r["warehouse_name"]] = totals.get(r["warehouse_name"], 0) + r["quantity"]
+        if r["warehouse_id"] is not None:
+            totals[r["warehouse_name"]] = totals.get(r["warehouse_name"], 0) + r["quantity"]
     return list(totals.items())
 
 
@@ -68,7 +80,7 @@ STOCK_CHANGE, SALE = "Stock change", "Sale"
 # (column, heading) in the order of the Excel file. The values of the Access query, in British English.
 EXPORT_COLUMNS = (
     ("change_type", "Change type"), ("source_id", "Movement or line no."), ("date", "Date"),
-    ("item_id", "Wine no."), ("item_code", "Wine code"), ("name", "Name"), ("vintage", "Vintage"),
+    ("item_id", "Item no."), ("item_code", "Item code"), ("name", "Name"), ("vintage", "Vintage"),
     ("country", "Country"), ("producer", "Producer"), ("region", "Region"), ("item_type", "Type"),
     ("bottle_size", "Bottle size"), ("drink_by_year", "Drink by (year)"), ("mature_year", "Mature from (year)"),
     ("is_discontinued", "Discontinued"), ("warehouse_id", "Warehouse no."), ("warehouse_name", "Warehouse"),
@@ -205,7 +217,7 @@ def consistency_check(conn: sqlite3.Connection, rows: list[dict] | None = None) 
         ("Rows: stock movements + invoice lines − lines left out (deleted invoices, cancelled lines)",
          movements + lines - left_out, len(rows),
          f"{movements} movements + {lines} lines − {left_out} left out"),
-        ("Quantity: the total stock of all wines in all warehouses", stock, export_quantity, ""),
+        ("Quantity: the total stock of all items in all warehouses", stock, export_quantity, ""),
         ("Sales excl. VAT: the sum of the invoice lines", round(sales, 2), round(export_sales, 2), ""),
     ]
     return [{"check": c, "expected": e, "found": f, "ok": e == f, "detail": d} for c, e, f, d in checks]

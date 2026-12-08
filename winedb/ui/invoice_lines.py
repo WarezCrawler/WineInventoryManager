@@ -20,7 +20,7 @@ from winedb.validation import ValidationError
 log = logging.getLogger(__name__)
 
 # The entry field that a problem from invoices.save_line() is about, found by the words of its message.
-PROBLEM_FIELDS = (("wine", "wine"), ("warehouse", "warehouse"), ("quantity", "quantity"), ("sales price", "price"),
+PROBLEM_FIELDS = (("item", "wine"), ("warehouse", "warehouse"), ("quantity", "quantity"), ("sales price", "price"),
                   ("vat rate", "vat"), ("discount", "discount"), ("cost price", "cost"))
 
 GRID_COLUMNS = ("sales_line_id", "wine", "warehouse_name", "quantity", "sales_price", "discount", "price_type",
@@ -34,7 +34,7 @@ def money(value) -> str:
 def _wine_text(w: dict) -> str:
     flags = [t for t, on in (("discontinued", w.get("is_discontinued")), ("private", w.get("is_private"))) if on]
     extra = ", ".join(str(w[c]) for c in ("item_type", "bottle_size") if w.get(c))
-    return (f"Code {w['item_code']} – {w['name']} {w['vintage']}" + (f" ({extra})" if extra else "")
+    return (f"{w['item_code']} – {w['name']} {w['vintage']}" + (f" ({extra})" if extra else "")
             + (f" [{', '.join(flags)}]" if flags else ""))
 
 
@@ -96,7 +96,7 @@ def invoice_lines_page(invoice_id: int):
         # Layout (owner): row 1 the wine, warehouse and quantity; row 2 the sales price with its VAT; row 3 the
         # cost price (and the discount); row 4 the comment. A picker sits left of the value it fills in.
         with ui.grid(columns=3).classes("w-full gap-x-6 gap-y-1 items-start"):
-            wine = ui.select({w["item_id"]: _wine_text(w) for w in wines}, label="Wine (type the code or the name)",
+            wine = ui.select({w["item_id"]: _wine_text(w) for w in wines}, label="Item (type the code or the name)",
                              with_input=True).classes("w-full")
             warehouse = ui.select({w["warehouse_id"]: w["warehouse_name"] or f"Warehouse {w['warehouse_id']}" for w in warehouses},
                                   label=label("warehouse_id")).classes("w-full")

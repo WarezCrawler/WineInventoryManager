@@ -51,7 +51,7 @@ def check_rows(conn: sqlite3.Connection, rows: list[tuple[int, list[str]]]) -> t
         found = []
         cells = (cells + ["", "", "", ""])
         if len([c for c in cells[4:] if c]) > 0:
-            found.append("too many columns (expected: warehouse, wine, quantity, comment).")
+            found.append("too many columns (expected: warehouse, item, quantity, comment).")
         warehouse_text, wine_text, quantity_text, comment = cells[:4]
         warehouse_id = int(warehouse_text) if warehouse_text.isdigit() else None
         if warehouse_id not in warehouses:

@@ -134,15 +134,15 @@ def _wine_prices():
                 note='The first price of type "Standard" is the default cost on a new invoice line.')
 
     def show(item_id) -> None:
-        hint.text = (f"The prices of wine {item_id}." if item_id is not None
-                     else "Save the new wine first; then add its prices here.")
+        hint.text = (f"The prices of item {item_id}." if item_id is not None
+                     else "Save the new item first; then add its prices here.")
         show_sales(item_id)
         show_cost(item_id)
     return show
 
 
 WINES = Screen(
-    title="Wines", noun="wine", key="item_id",
+    title="Items", noun="item", key="item_id", list_key="wine_list",
     columns=["item_id", "item_code", "name", "vintage", "producer", "country", "item_type", "bottle_size",
              "is_private", "is_discontinued"],
     fields=[Field("item_code"), Field("name"), Field("vintage", kind="whole"),
@@ -158,11 +158,11 @@ WINES = Screen(
           ["item_type", "bottle_size"], ["comment"]],
     load=lambda conn, flagged: list_wines(conn, include_discontinued=flagged),
     get=get_wine, save=lambda conn, values, row_id: save_wine(conn, values, row_id),
-    flag=Flag("is_discontinued", "Show discontinued wines", "Delete (discontinue)", "Restore",
-              "This wine is discontinued (deleted). Restore it to use it again.",
-              "Delete wine {id}? It is marked discontinued, as in Access: it leaves the lists and pickers, and its "
+    flag=Flag("is_discontinued", "Show discontinued items", "Delete (discontinue)", "Restore",
+              "This item is discontinued (deleted). Restore it to use it again.",
+              "Delete item {id}? It is marked discontinued, as in Access: it leaves the lists and pickers, and its "
               "history stays. You can restore it.",
-              "Wine {id} is discontinued.", "Wine {id} is restored.", set_wine_discontinued),
+              "Item {id} is discontinued.", "Item {id} is restored.", set_wine_discontinued),
     extra=_wine_prices)
 
 CUSTOMERS = Screen(
@@ -196,8 +196,9 @@ def wines_page():
 
 
 @ui.page("/customers")
-def customers_page():
-    master_screen(CUSTOMERS)
+def customers_page(customer: int | None = None):
+    """`/customers?customer=7` opens with customer 7 in the form (the edit icon of the customer list)."""
+    master_screen(CUSTOMERS, open_id=customer, links=(("Customer list", "/customer-list"),))
 
 
 @ui.page("/warehouses")

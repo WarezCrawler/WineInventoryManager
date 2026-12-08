@@ -13,8 +13,8 @@ from winedb.validation import ValidationError
 
 HELP = ("Click a cell and paste from Excel (Ctrl+V): the copied cells fill the grid from that cell down and to the "
         "right. As in Access, the last row is always a new, empty row: the grid grows by the rows you paste or type. "
-        "Double-click a warehouse cell for a list. In a wine cell, type part of the code or the name for suggestions. "
-        "Columns: warehouse id, wine (id or code), quantity (negative to remove stock), comment. Empty rows are "
+        "Double-click a warehouse cell for a list. In an item cell, type part of the code or the name for suggestions. "
+        "Columns: warehouse id, item (id or code), quantity (negative to remove stock), comment. Empty rows are "
         "ignored. All rows get today's date and time.")
 
 # The grid gets the paste from the browser: AG Grid's own paste of many cells is an Enterprise feature.
@@ -94,7 +94,7 @@ def column_defs(warehouses: list[dict], wines: list[dict]) -> list[dict]:
         _column("line", label("line"), False, width=70),
         _column("warehouse", label("warehouse"), True, width=170, refData=warehouse_text, headerTooltip=tip,
                 **{":cellEditorSelector": _pick_list(list(warehouse_text))}),
-        _column("wine", "Wine (id or code)", True, flex=2, minWidth=240, refData=wine_text,
+        _column("wine", "Item (id or code)", True, flex=2, minWidth=240, refData=wine_text,
                 headerTooltip="Type part of the code or the name for suggestions.",
                 **{":cellEditor": _searchable_wine_editor(wines)}),
         _column("quantity", label("quantity"), True, width=110),

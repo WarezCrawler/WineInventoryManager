@@ -34,7 +34,7 @@ async def test_daily_work_from_customer_to_closed_invoice(screen: User, db, pdf_
 
     # 2. A new wine, then its prices on the same screen
     await screen.open("/wines")
-    element(screen, ui.input, "Wine code").value = "E2E_RA20"
+    element(screen, ui.input, "Item code").value = "E2E_RA20"
     element(screen, ui.input, "Name").value = "Test Rosso"
     element(screen, ui.number, "Vintage").value = 2020
     element(screen, ui.input, "Type").value = "Rød"
@@ -53,7 +53,7 @@ async def test_daily_work_from_customer_to_closed_invoice(screen: User, db, pdf_
 
     # 3. Stock in
     await screen.open("/stock-change")
-    element(screen, ui.select, "Wine").value = wine
+    element(screen, ui.select, "Item").value = wine
     element(screen, ui.select, "Warehouse").value = 1
     element(screen, ui.number, "Quantity").value = 12
     element(screen, ui.input, "Comment").value = "Delivery"
@@ -74,7 +74,7 @@ async def test_daily_work_from_customer_to_closed_invoice(screen: User, db, pdf_
 
     # 5. Two lines: the picked price with a discount, and a wrong line that is cancelled
     await screen.open(f"/invoice/{invoice}/lines")
-    element(screen, ui.select, "Wine").value = wine
+    element(screen, ui.select, "Item").value = wine
     assert element(screen, ui.number, "Unit cost price").value == 60        # the Standard cost
     element(screen, ui.select, "Pick a sales price").value = price_id
     element(screen, ui.number, "Quantity").value = 3
@@ -82,7 +82,7 @@ async def test_daily_work_from_customer_to_closed_invoice(screen: User, db, pdf_
     await screen.should_see("Line total incl. VAT: 350.00 · excl. VAT: 280.00 · cost: 180.00")
     screen.find("Save line").click()
     await screen.should_see("is saved.")
-    element(screen, ui.select, "Wine").value = wine
+    element(screen, ui.select, "Item").value = wine
     element(screen, ui.select, "Pick a sales price").value = price_id
     element(screen, ui.number, "Quantity").value = 5
     screen.find("Save line").click()

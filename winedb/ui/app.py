@@ -133,5 +133,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(1)
     apply_theme()          # the colour of the heading bar from settings.json
     window = args.mode == "window"
+    # pywebview blocks text selection by default; with it on, any cell or text can be selected and copied
+    # (Ctrl+C), as in a browser (owner, 2026-12-08). Paste into a field works either way.
+    app.native.window_args["text_select"] = True
     ui.run(host="127.0.0.1", port=None if window else args.port, title="Wine Inventory Manager", reload=False,
            native=window, window_size=(1280, 800) if window else None, show=args.mode == "browser")

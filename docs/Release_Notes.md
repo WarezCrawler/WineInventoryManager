@@ -1,5 +1,28 @@
 # Release notes
 
+## v1.1.0 (not released yet)
+
+This version adds the Access functions that were not in version 1.0.0, a database backup and restore, and changes from testing. The database structure does not change (schema version 2), so version 1.0.0 and version 1.1.0 can open the same database.
+
+### New
+
+- **Copy an invoice:** the button "Copy invoice" on the Invoice screen makes a new, open invoice for a customer you choose, dated today, with the same lines and prices. Cancelled lines are not copied.
+- **Mailing list:** Reports > "Export mailing list" shows the email addresses of the customers on the mailing list, ready for the Bcc field. Tick customers to use only their addresses.
+- **Stock report:** the stock of each item in each warehouse, with the total of each warehouse. "Show stock 0" also shows the lines with stock 0. The edit icon on a row opens a stock change for that item.
+- **Customer list:** the customers that are not hidden. The edit icon on a row opens the customer card.
+- **Excel export:** an `.xlsx` file with every stock movement and every invoice line, in `data\exports`. The consistency check on the same screen compares the export with the database.
+- **Advanced settings:** edit the invoice texts, the PDF folder, the logo, the colour of the heading bar and the backup folder.
+- **Database backup and restore:** on Advanced settings. A restore asks you to type "restore", and it makes an automatic backup first.
+- **Copy and paste:** select any text or table cell and copy it with Ctrl+C. The "Copy" button of each list copies the filtered rows for Excel.
+- **Filter on the main page:** a filter field above the list of open invoices.
+
+### Changed
+
+- The screens say "item" instead of "wine", for example "Item list" and "Item code". The data and the invoice PDF do not change.
+- The item pickers show the code without the word "Code", for example "TBeGr_HA11 – Grauburgunder 2011 (Hvid, Alm)".
+- Every menu button now works. Version 1.0.0 showed the reports as disabled buttons.
+- The program shows the version "1.1.0-dev" until the release.
+
 ## v1.0.0 (2026-11-28)
 
 The first version of Wine Inventory Manager. It replaces the Access application "Vinlager": it has the same functions and the same data, with a small number of differences that are listed in the [Roadmap](Roadmap.md#differences-from-access-in-version-1).

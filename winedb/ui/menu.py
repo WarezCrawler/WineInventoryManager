@@ -15,7 +15,7 @@ NO_CUSTOMER = "(no customer)"
 # invoice and is set up in menu_page(). The price lists are part of the wine screen (step 10).
 STOCK_BUTTONS = [("Stock change", "/stock-change"), ("Mass stock registration", "/stock-mass")]
 PRICE_BUTTONS = [("Sales price list", "/wines"), ("Cost price list", "/wines")]
-MASTER_DATA_BUTTONS = [("Wine list", "/wines"), ("Maintain customers", "/customers"), ("Warehouses", "/warehouses")]
+MASTER_DATA_BUTTONS = [("Item list", "/wines"), ("Maintain customers", "/customers"), ("Warehouses", "/warehouses")]
 # The Access reports and tools, all built in version 1.x. "Excel export" also shows the consistency check.
 REPORT_BUTTONS = [("Customer list", "/customer-list"), ("Stock report", "/stock-report"),
                   ("Export mailing list", "/mailing-list"), ("Excel export", "/excel-export"),
@@ -57,6 +57,7 @@ def menu_page():
         menu = ui.column().classes("w-72 gap-1")
         with ui.column().classes("grow"):
             ui.label("Open invoices").classes("text-lg font-bold")
+            search = ui.input("Filter the list").props("clearable dense").classes("w-80")   # as on Closed invoices
             columns = [{"name": c, "label": label(c), "field": c, "align": "left", "sortable": True}
                        for c in ("invoice_id", "customer_id", "customer_name", "is_deleted")]
             # The overview of the lines (cancelled lines left out). The numbers stay numbers, so they sort.
@@ -69,7 +70,7 @@ def menu_page():
                  ":format": "value => value.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2})"},
             ]
             table = ui.table(columns=columns, rows=_rows(), row_key="invoice_id", selection="single", pagination=20)
-            table.classes("w-full").props("dense")
+            table.classes("w-full").props("dense").bind_filter_from(search, "value")
             column_chooser(table, "open_invoices")
 
         with menu:

@@ -73,7 +73,7 @@ async def test_menu_lists_open_invoices_in_english(screen: User):
     await screen.should_see("Wine Inventory Manager")
     await screen.should_see(f"v{__version__}")                         # the version, for support
     table = screen.find(ui.table).elements.pop()   # table cells are rows, not text that should_see finds
-    assert [c["label"] for c in table.columns] == ["Invoice no.", "Customer no.", "Customer name", "Bottles", "Wines",
+    assert [c["label"] for c in table.columns] == ["Invoice no.", "Customer no.", "Customer name", "Bottles", "Items",
                                                    "Total excl. VAT", "Deleted"]
     assert [(r["total_quantity"], r["wine_count"], r["amount_ex_vat"]) for r in table.rows if r["invoice_id"] == 1] == [(2, 1, 160)]
     assert [(r["invoice_id"], r["customer_name"], r["is_deleted"]) for r in table.rows] == [
@@ -92,6 +92,13 @@ async def test_menu_open_invoice_needs_a_selection_and_no_button_is_disabled_for
             if (b.props.get("disable") or not b.enabled) and b.text not in needs_selection] == []
 
 
+async def test_menu_list_of_open_invoices_has_a_filter(screen: User):
+    await screen.open("/")
+    search = screen.find(kind=ui.input, content="Filter the list").elements.pop()
+    search.value = "Ørsted"
+    assert screen.find(ui.table).elements.pop().filter == "Ørsted"     # the list filters on what is typed
+
+
 async def test_menu_stock_change_button_opens_the_screen(screen: User):
     await screen.open("/")
     screen.find("Stock change").click()
@@ -102,7 +109,7 @@ async def test_menu_stock_change_button_opens_the_screen(screen: User):
 
 async def test_stock_change_shows_stock_and_saves(screen: User, db):
     await screen.open("/stock-change")
-    element(screen, ui.select, "Wine").value = 10
+    element(screen, ui.select, "Item").value = 10
     element(screen, ui.select, "Warehouse").value = 1
     await screen.should_see("On-hand stock: 10")           # 12 in, 2 sold
     await screen.should_see("Country: Italien")            # wine details, data as it is
@@ -126,7 +133,7 @@ async def test_stock_change_reports_problems_and_writes_nothing(screen: User, db
     element(screen, ui.number, "Quantity").value = 0
     element(screen, ui.input, "Date").value = "21-11-2026"
     screen.find("Save").click()
-    await screen.should_see("Choose a wine.")
+    await screen.should_see("Choose an item.")
     await screen.should_see("Choose a warehouse.")
     await screen.should_see("Enter a whole number other than 0")
     await screen.should_see("Enter the date in the form YYYY-MM-DD HH:MM:SS.")
@@ -141,10 +148,10 @@ async def test_stock_change_cancel_returns_to_the_menu(screen: User):
 
 async def test_stock_change_picker_shows_the_code_and_hides_discontinued_wines_without_stock(screen: User):
     await screen.open("/stock-change")
-    options = element(screen, ui.select, "Wine").options
-    assert options[10].startswith("Code RA_10 – Rosso 2010")
+    options = element(screen, ui.select, "Item").options
+    assert options[10].startswith("RA_10 – Rosso 2010")
     assert 20 not in options                                          # discontinued, stock 0
-    assert options[21] == "Code 21_fejl – Gone with stock 2002 (discontinued)"
+    assert options[21] == "21_fejl – Gone with stock 2002 (discontinued)"
     assert list(options)[-1] == 21                                    # discontinued wines come last
 
 
@@ -209,7 +216,7 @@ async def test_mass_registration_problems_show_in_the_rows_and_nothing_is_saved(
     data = mass_grid(screen).options["rowData"]
     assert data[0]["status"] == "OK"
     assert "No warehouse has the id '9'." in data[1]["status"]
-    assert "No wine has the id or code 'NOPE'." in data[1]["status"]
+    assert "No item has the id or code 'NOPE'." in data[1]["status"]
     assert not element(screen, ui.button, "Save all").enabled
     assert rows(db) == before
 
@@ -395,7 +402,7 @@ async def test_menu_open_invoice_opens_the_lines_of_the_selected_invoice(screen:
 async def test_new_line_with_picked_price_and_default_cost_is_saved(screen: User, db):
     await screen.open("/invoice/1/lines")
     await screen.should_see("Invoice total excl. VAT: 160.00")
-    element(screen, ui.select, "Wine").value = 10
+    element(screen, ui.select, "Item").value = 10
     assert element(screen, ui.number, "Unit cost price").value == 80          # Access: the Standard cost
     element(screen, ui.select, "Pick a sales price").value = 1                # Alm 165, 25 % VAT
     assert element(screen, ui.number, "Unit price").value == 165 and element(screen, ui.number, "VAT %").value == 25
@@ -415,7 +422,7 @@ async def test_new_line_with_picked_price_and_default_cost_is_saved(screen: User
 
 async def test_typed_price_clears_the_price_type(screen: User, db):
     await screen.open("/invoice/1/lines")
-    element(screen, ui.select, "Wine").value = 10
+    element(screen, ui.select, "Item").value = 10
     element(screen, ui.select, "Pick a sales price").value = 1
     element(screen, ui.number, "Unit price").value = 170                      # typed by hand
     await screen.should_see("Price typed by hand")
@@ -429,14 +436,14 @@ async def test_typed_price_clears_the_price_type(screen: User, db):
 async def test_line_problems_are_shown_at_the_fields_and_nothing_is_saved(screen: User, db):
     before = line_rows(db, 1)
     await screen.open("/invoice/1/lines")
-    element(screen, ui.select, "Wine").value = 10
+    element(screen, ui.select, "Item").value = 10
     element(screen, ui.number, "Quantity").value = 2
     screen.find("Save line").click()
     await screen.should_see("Choose a warehouse. Enter the sales price. Enter the VAT rate.")   # the invoice has no warehouse
     marked = {name: element(screen, kind, name).props.get("error-message")
-              for kind, name in ((ui.select, "Wine"), (ui.select, "Warehouse"), (ui.number, "Quantity"),
+              for kind, name in ((ui.select, "Item"), (ui.select, "Warehouse"), (ui.number, "Quantity"),
                                  (ui.number, "Unit price"), (ui.number, "VAT %"))}
-    assert marked == {"Wine": None, "Warehouse": "Choose a warehouse.", "Quantity": None,
+    assert marked == {"Item": None, "Warehouse": "Choose a warehouse.", "Quantity": None,
                       "Unit price": "Enter the sales price.", "VAT %": "Enter the VAT rate."}
     element(screen, ui.select, "Warehouse").value = 1                        # a changed field loses its mark
     assert element(screen, ui.select, "Warehouse").props.get("error") is None
@@ -480,7 +487,7 @@ async def test_closed_invoice_lines_are_read_only(screen: User):
     await screen.open("/invoice/2/lines")
     await screen.should_see("This invoice is closed. Its lines are read-only.")
     assert not element(screen, ui.button, "Save line").enabled
-    assert not element(screen, ui.select, "Wine").enabled
+    assert not element(screen, ui.select, "Item").enabled
 
 
 async def test_close_invoice_from_the_lines_screen(screen: User, db):
@@ -617,7 +624,7 @@ def main_list(user: User):
 
 
 async def test_menu_master_data_buttons_open_the_screens(screen: User):
-    for caption, title in (("Wine list", "Wines"), ("Maintain customers", "Customers"), ("Warehouses", "Warehouses"),
+    for caption, title in (("Item list", "Items"), ("Maintain customers", "Customers"), ("Warehouses", "Warehouses"),
                            ("Reopen closed invoice", "Closed invoices"), ("Sales price list", "Sales prices")):
         await screen.open("/")
         assert element(screen, ui.button, caption).enabled
@@ -627,9 +634,9 @@ async def test_menu_master_data_buttons_open_the_screens(screen: User):
 
 async def test_add_a_wine_then_its_prices(screen: User, db):
     await screen.open("/wines")
-    await screen.should_see("New wine")
-    await screen.should_see("Save the new wine first")
-    element(screen, ui.input, "Wine code").value = "NEW_1"
+    await screen.should_see("New item")
+    await screen.should_see("Save the new item first")
+    element(screen, ui.input, "Item code").value = "NEW_1"
     element(screen, ui.input, "Name").value = "Ancely"
     element(screen, ui.number, "Vintage").value = 2007
     element(screen, ui.input, "Type").value = "Rød"                        # a data value, as it is
@@ -637,7 +644,7 @@ async def test_add_a_wine_then_its_prices(screen: User, db):
     await screen.should_see("is saved.")
     [(item_id, name, vintage, kind)] = query(db, "SELECT item_id, name, vintage, item_type FROM items WHERE item_code = 'NEW_1'")
     assert (name, vintage, kind) == ("Ancely", 2007, "Rød")
-    await screen.should_see(f"The prices of wine {item_id}.")              # the new wine stays on the screen
+    await screen.should_see(f"The prices of item {item_id}.")              # the new wine stays on the screen
     element(screen, ui.number, "Price incl. VAT").value = 165
     assert element(screen, ui.number, "VAT %").value == 25                  # the default
     screen.find(kind=ui.button, content="Save sales price").click()
@@ -651,10 +658,10 @@ async def test_add_a_wine_then_its_prices(screen: User, db):
 
 async def test_wine_problems_are_marked_at_the_fields(screen: User, db):
     await screen.open("/wines")
-    element(screen, ui.input, "Wine code").value = "ra_10"                  # the code of wine 10 (case ignored)
+    element(screen, ui.input, "Item code").value = "ra_10"                  # the code of wine 10 (case ignored)
     screen.find(marker="save").click()
-    await screen.should_see("The wine is not saved")
-    assert element(screen, ui.input, "Wine code").props["error-message"] == "Another wine (id 10) has the code ra_10."
+    await screen.should_see("The item is not saved")
+    assert element(screen, ui.input, "Item code").props["error-message"] == "Another item (id 10) has the code ra_10."
     assert element(screen, ui.input, "Name").props["error-message"] == "Enter the name."
     assert element(screen, ui.number, "Vintage").props["error-message"] == "Enter the vintage."
 
@@ -662,26 +669,26 @@ async def test_wine_problems_are_marked_at_the_fields(screen: User, db):
 async def test_edit_and_delete_a_wine_as_access(screen: User, db):
     await screen.open("/wines")
     pick_row(screen, "list", "item_id", 11)
-    await screen.should_see("Wine 11")
+    await screen.should_see("Item 11")
     element(screen, ui.input, "Country").value = "Italien"
     screen.find(marker="save").click()
-    await screen.should_see("Wine 11 is saved.")
+    await screen.should_see("Item 11 is saved.")
     assert query(db, "SELECT country FROM items WHERE item_id = 11") == [("Italien",)]
     screen.find(marker="flag").click()                                     # "Delete (discontinue)"
     await screen.should_see("It is marked discontinued")
     screen.find(marker="flag-yes").click()
-    await screen.should_see("Wine 11 is discontinued.")
+    await screen.should_see("Item 11 is discontinued.")
     assert query(db, "SELECT is_discontinued FROM items WHERE item_id = 11") == [(1,)]
     assert 11 not in {r["item_id"] for r in main_list(screen).rows}          # the list hides it, as Access
     screen.find(marker="flag").click()                                     # now "Restore", no question
-    await screen.should_see("Wine 11 is restored.")
+    await screen.should_see("Item 11 is restored.")
     assert query(db, "SELECT is_discontinued FROM items WHERE item_id = 11") == [(0,)]
 
 
 async def test_delete_a_sales_price_really_deletes_it(screen: User, db):
     await screen.open("/wines")
     pick_row(screen, "list", "item_id", 10)
-    await screen.should_see("The prices of wine 10.")
+    await screen.should_see("The prices of item 10.")
     pick_row(screen, "sales-price-list", "sales_price_id", 2)
     screen.find(kind=ui.button, content="Delete sales price").click()
     await screen.should_see("The row is removed")
@@ -758,11 +765,19 @@ async def test_mailing_list_from_the_menu_shows_and_copies_the_addresses(screen:
     conn.close()
     await screen.open("/")
     screen.find(kind=ui.button, content="Export mailing list").click()
-    await screen.should_see("2 addresses from 2 customers")
+    await screen.should_see("2 addresses from all 2 customers")
     assert screen.find(marker="addresses").elements.pop().value == "bent@example.dk; aeble@example.dk"
     assert [r["customer_id"] for r in main_list(screen).rows] == [8, 7]
     screen.find(kind=ui.button, content="Copy addresses").click()
     await screen.should_see("2 addresses are copied.")
+    # Tick one customer: only that address (owner, 2026-12-08); clear the selection: all again.
+    pick_row(screen, "list", "customer_id", 7)
+    await screen.should_see("1 addresses from the 1 ticked customers")
+    assert screen.find(marker="addresses").elements.pop().value == "aeble@example.dk"
+    screen.find(kind=ui.button, content="Copy addresses").click()
+    await screen.should_see("1 addresses are copied.")
+    screen.find(kind=ui.button, content="Clear the selection").click()
+    await screen.should_see("2 addresses from all 2 customers")
 
 
 # --- Reports, Excel export and settings (version 1.x) ---
@@ -791,6 +806,29 @@ async def test_stock_report_shows_totals_and_filters_by_warehouse(screen: User, 
     assert [r["name"] for r in main_list(screen).rows] == ["Rosso"]
 
 
+async def test_stock_report_button_shows_and_hides_the_lines_with_stock_0(screen: User, db):
+    conn = connect(db)
+    conn.execute("INSERT INTO stock_transactions (item_id, warehouse_id, quantity) VALUES (10, 2, 3), (10, 2, -3)")
+    conn.commit()
+    conn.close()
+    await screen.open("/stock-report")
+    assert [(r["warehouse_name"], r["name"]) for r in main_list(screen).rows] == [("Main", "Rosso")]
+    screen.find(marker="toggle-zero").click()
+    assert [(r["warehouse_name"], r["name"], r["quantity"]) for r in main_list(screen).rows] == [
+        ("Fridge", "Rosso", 0), ("Main", "Rosso", 10), ("(no stock movements)", "Blanc", 0)]
+    await screen.should_see("Hide stock 0")
+    await screen.should_see("Total: 10 bottles")                         # the totals stay the same
+    # The edit icon of a wine without movements opens a stock change for the wine, with no warehouse chosen.
+    blanc = next(r for r in main_list(screen).rows if r["item_id"] == 11)
+    screen.find(marker="list").trigger("open_row", blanc)
+    await screen.should_see("Latest 20 movements")
+    assert element(screen, ui.select, "Item").value == 11
+    await screen.open("/stock-report")
+    screen.find(marker="toggle-zero").click()
+    screen.find(marker="toggle-zero").click()                             # and hidden again
+    assert [r["name"] for r in main_list(screen).rows] == ["Rosso"]
+
+
 async def test_customer_list_shows_the_customers_that_are_not_hidden(screen: User, db):
     conn = connect(db)
     conn.execute("INSERT INTO customers (customer_id, customer_name, is_hidden, on_mailing_list) VALUES (8, 'Hidden', 1, 0),"
@@ -799,6 +837,49 @@ async def test_customer_list_shows_the_customers_that_are_not_hidden(screen: Use
     conn.close()
     await screen.open("/customer-list")
     assert [(r["customer_id"], r["on_mailing_list"]) for r in main_list(screen).rows] == [(9, "Yes"), (7, "")]
+
+
+async def test_customer_list_edit_icon_opens_the_customer_card(screen: User, db):
+    await screen.open("/customer-list")
+    assert main_list(screen).columns[0]["name"] == "open"                 # the icon is the first column
+    row = next(r for r in main_list(screen).rows if r["customer_id"] == 7)
+    screen.find(marker="list").trigger("open_row", row)                   # what the browser sends on a click
+    await screen.should_see("Customer 7")                                 # the Customers screen, with the card
+    assert element(screen, ui.input, "Customer name").value == "Æble Ørsted"
+    assert [r["customer_id"] for r in main_list(screen).selected] == [7]
+    element(screen, ui.input, "City").value = "Aarhus C"
+    screen.find(marker="save").click()
+    await screen.should_see("Customer 7 is saved.")
+    assert query(db, "SELECT city FROM customers WHERE customer_id = 7") == [("Aarhus C",)]
+
+
+async def test_stock_report_edit_icon_opens_a_stock_change_for_the_wine_and_warehouse(screen: User):
+    await screen.open("/stock-report")
+    assert main_list(screen).columns[0]["name"] == "open"
+    row = next(r for r in main_list(screen).rows if r["item_id"] == 10)
+    screen.find(marker="list").trigger("open_row", row)
+    await screen.should_see("On-hand stock: 10")                          # Rosso in Main: 12 in, 2 sold
+    assert element(screen, ui.select, "Item").value == 10 and element(screen, ui.select, "Warehouse").value == 1
+
+
+async def test_every_list_has_a_copy_button_that_copies_the_filtered_rows(screen: User):
+    await screen.open("/")
+    screen.find(kind=ui.input, content="Filter the list").elements.pop().value = "Ørsted"
+    screen.find(marker="copy-open_invoices").click()
+    await screen.should_see("2 rows are copied.")                         # invoices 4 and 1 (Ørsted), not 3
+
+
+def test_the_program_window_allows_text_selection(db, monkeypatch):
+    app_module = importlib.import_module("winedb.ui.app")
+    monkeypatch.setattr(app_module.ui, "run", lambda **kwargs: None)
+    monkeypatch.setattr(app_module.app.native, "window_args", {})
+    app_module.main([])
+    assert app_module.app.native.window_args["text_select"] is True
+
+
+async def test_customers_screen_with_an_unknown_customer_opens_empty(screen: User):
+    await screen.open("/customers?customer=999")
+    await screen.should_see("New customer")
 
 
 async def test_excel_export_shows_the_check_and_creates_the_file(screen: User, db, monkeypatch):
@@ -810,6 +891,48 @@ async def test_excel_export_shows_the_check_and_creates_the_file(screen: User, d
     await screen.should_see("The Excel file is created.")
     assert len(opened) == 1 and opened[0].parent == db.parent / "exports" and opened[0].suffix == ".xlsx"
     assert opened[0].is_file()
+
+
+async def test_settings_screen_backs_up_the_database(screen: User, db):
+    await screen.open("/settings")
+    await screen.should_see("Database backup")
+    assert main_list_rows(screen, "backups") == []
+    screen.find(kind=ui.button, content="Back up the database now").click()
+    await screen.should_see("The database is backed up.")
+    files = list((db.parent / "backups").glob("wine_inventory backup *.db"))
+    assert len(files) == 1
+    assert [r["name"] for r in main_list_rows(screen, "backups")] == [files[0].name]
+
+
+async def test_restore_needs_the_word_restore_and_brings_back_the_backup(screen: User, db):
+    await screen.open("/settings")
+    screen.find(kind=ui.button, content="Back up the database now").click()
+    await screen.should_see("The database is backed up.")
+    conn = connect(db)
+    conn.execute("UPDATE customers SET city = 'Later' WHERE customer_id = 7")
+    conn.commit()
+    conn.close()
+    restore = element(screen, ui.button, "Restore selected backup")
+    assert not restore.enabled                                            # nothing selected yet
+    backup = main_list_rows(screen, "backups")[0]
+    screen.find(marker="backups").trigger("selection", {"rows": [backup], "keys": [backup["name"]], "added": True})
+    assert restore.enabled
+    screen.find(kind=ui.button, content="Restore selected backup").click()
+    await screen.should_see("Everything entered after that backup is lost.")
+    go = screen.find(marker="confirm-restore").elements.pop()
+    screen.find(marker="confirm-text").elements.pop().value = "yes"
+    assert not go.enabled                                                 # only the word "restore" works
+    screen.find(marker="confirm-text").elements.pop().value = " Restore "
+    assert go.enabled
+    screen.find(marker="confirm-restore").click()
+    await screen.should_see("is restored")
+    assert query(db, "SELECT city FROM customers WHERE customer_id = 7") == [("Århus",)]
+    automatic = list((db.parent / "backups").glob("* automatic before restore.db"))
+    assert len(automatic) == 1
+
+
+def main_list_rows(user: User, marker: str) -> list[dict]:
+    return user.find(marker=marker).elements.pop().rows
 
 
 async def test_settings_screen_saves_a_change_and_reports_a_problem(screen: User, db):
@@ -840,7 +963,7 @@ async def test_menu_groups_in_order_with_the_buttons_in_them(screen: User):
             if isinstance(e, ui.button) or e.text in groups]
     headings = [i for i, (kind, _) in enumerate(menu) if kind == "group"]
     assert [menu[i][1] for i in headings] == list(groups)
-    assert [menu[i + 1][1] for i in headings] == ["Invoice", "Stock change", "Sales price list", "Wine list",
+    assert [menu[i + 1][1] for i in headings] == ["Invoice", "Stock change", "Sales price list", "Item list",
                                                   "Customer list"]
 
 
@@ -871,7 +994,7 @@ async def test_lines_screen_opens_the_invoice_header_also_when_closed(screen: Us
 
 async def test_line_comment_can_have_several_lines(screen: User, db):
     await screen.open("/invoice/1/lines")
-    element(screen, ui.select, "Wine").value = 10
+    element(screen, ui.select, "Item").value = 10
     element(screen, ui.select, "Warehouse").value = 1
     element(screen, ui.number, "Quantity").value = 1
     element(screen, ui.number, "Unit price").value = 100
@@ -901,19 +1024,19 @@ async def test_wine_form_rows_and_the_private_button(screen: User, db):
     fields = sorted(screen.find(ui.input).elements | screen.find(ui.number).elements | screen.find(ui.textarea).elements,
                     key=lambda e: e.id)
     assert [e.props.get("label") for e in fields if e.props.get("label") != "Filter the list"][:10] == [
-        "Wine code", "Name", "Producer", "Vintage", "Mature from (year)", "Drink by (year)", "Country", "Region",
+        "Item code", "Name", "Producer", "Vintage", "Mature from (year)", "Drink by (year)", "Country", "Region",
         "Type", "Bottle size"]                                            # the rows of the owner's layout
     pick_row(screen, "list", "item_id", 10)
-    await screen.should_see("Wine 10")
+    await screen.should_see("Item 10")
     toggle = screen.find(marker="toggle-is_private").elements.pop()
     assert toggle.text == "Not private"
     screen.find(marker="toggle-is_private").click()
     assert toggle.text == "Private"
     assert query(db, "SELECT is_private FROM items WHERE item_id = 10") == [(0,)]   # saved only with Save
     screen.find(marker="save").click()
-    await screen.should_see("Wine 10 is saved.")
+    await screen.should_see("Item 10 is saved.")
     assert query(db, "SELECT is_private FROM items WHERE item_id = 10") == [(1,)]
     assert {r["item_id"]: r["is_private"] for r in main_list(screen).rows}[10] == "Yes"   # the list shows Yes, not 1
     pick_row(screen, "list", "item_id", 11)                              # another wine shows its own state
-    await screen.should_see("Wine 11")
+    await screen.should_see("Item 11")
     assert toggle.text == "Not private"
