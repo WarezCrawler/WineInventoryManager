@@ -16,6 +16,7 @@ from winedb.stock import on_hand
 from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
+from winedb.ui.tabs import MENU
 
 log = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ def invoice_lines_page(invoice_id: int):
         ui.space()
         ui.link("Invoice", f"/invoice/{invoice_id}")
         ui.link("Invoice preview", f"/invoice/{invoice_id}/preview")
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
     if header is None:
         ui.label(f"Invoice {invoice_id} does not exist.").classes("text-negative")
         return

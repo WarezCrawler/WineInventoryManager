@@ -8,6 +8,7 @@ from winedb.invoices import close, copy_invoice, create_header, get_header, reop
 from winedb.masterdata import get_customer, list_customers, list_warehouses
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
+from winedb.ui.tabs import MENU, close_tab
 
 # The Access warning when the delete flag is set (the macro on the check box "Delete" in fFaktura),
 # in British English.
@@ -49,7 +50,7 @@ def _invoice_page(invoice_id: int | None) -> None:
     with ui.header().classes("items-center"):
         ui.label(title).classes("text-xl font-bold")
         ui.space()
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
     if invoice_id is not None and header is None:
         ui.label(f"Invoice {invoice_id} does not exist.").classes("text-negative")
         return
@@ -80,7 +81,7 @@ def _invoice_page(invoice_id: int | None) -> None:
             lines = ui.button("Open lines").props("no-caps flat")
             copy_button = ui.button("Copy invoice").props("no-caps flat").tooltip(
                 "A new open invoice with the same lines, for a customer you choose, dated today")
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
         problems = ui.label("").classes("text-negative")
         customer = ui.select({c["customer_id"]: _customer_text(c) for c in customers}, label="Customer (type to search)",
                              with_input=True, value=stored["customer_id"] if stored["customer_id"] in by_id else None

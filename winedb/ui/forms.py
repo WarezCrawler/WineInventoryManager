@@ -13,6 +13,7 @@ from winedb.db import connect
 from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
+from winedb.ui.tabs import MENU, on_activated
 
 log = logging.getLogger(__name__)
 
@@ -172,14 +173,10 @@ def shown_value(f: Field, value):
 
 class RecordForm:
     """The edit panel of a master data screen: the buttons, the fields and the `extra` part of the screen
-    (for an item: its prices). The master screen shows it above its list; open_record_pane() shows it in a
-    pane over another screen.
+    (for an item: its prices). `on_changed()` runs after a save or a (un)flag, `on_new()` after the form is
+    cleared for a new row."""
 
-    `on_changed()` runs after a save or a (un)flag, `on_new()` after the form is cleared for a new row.
-    `close` = (caption, handler) adds a close button next to the other buttons."""
-
-    def __init__(self, s: Screen, on_changed: Callable = lambda: None, on_new: Callable = lambda: None,
-                 close: tuple[str, Callable] | None = None):
+    def __init__(self, s: Screen, on_changed: Callable = lambda: None, on_new: Callable = lambda: None):
         self.s, self.on_changed, self.on_new = s, on_changed, on_new
         self.state = {"id": None, "stored": {}, "unshown": set()}
         conn = connect()
@@ -198,8 +195,6 @@ class RecordForm:
                     .props("no-caps flat")
                 self.flag_button = ui.button("", on_click=self.on_flag).props("no-caps flat color=negative").mark("flag") \
                     if s.flag else None
-                if close:
-                    ui.button(close[0], on_click=close[1]).props("no-caps flat").mark("close-pane")
                 if s.no_delete_text:
                     ui.label(s.no_delete_text).classes("text-sm opacity-70")
                 inputs = {f.name: ToggleButton(f.caption or label(f.name), f.name) for f in s.fields if f.kind == "toggle"}
@@ -300,30 +295,6 @@ class RecordForm:
         self.load_row(row_id)
 
 
-def open_pane(build: Callable, on_close: Callable = lambda: None) -> None:
-    """Open a pane (a wide dialog) over the current screen (owner, 2026-12-08: a record opened from a list or
-    a report opens in a pane, so closing the pane returns to the list). `build(close)` builds the content;
-    `close()` closes the pane. Escape and a click outside the pane also close it. `on_close()` runs after
-    the pane is closed, for example to reload the list."""
-    with ui.dialog().props("full-width") as dialog, ui.card().classes("w-full").mark("pane"):
-        build(dialog.close)
-
-    def closed(e) -> None:
-        if not e.value:
-            on_close()
-            dialog.delete()
-
-    dialog.on_value_change(closed)
-    dialog.open()
-
-
-def open_record_pane(s: Screen, row_id, on_close: Callable = lambda: None) -> None:
-    """Open the record `row_id` of a master data screen in a pane, with its full edit panel."""
-    def build(close) -> None:
-        RecordForm(s, close=("Close", close)).load_row(row_id)
-    open_pane(build, on_close)
-
-
 def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = ()) -> None:
     """Build a master data screen: header, edit panel (RecordForm), filter and list. `open_id` loads that row
     into the form at once; `links` are extra (caption, page) links in the header."""
@@ -332,7 +303,7 @@ def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = 
         ui.space()
         for caption, page in links:
             ui.link(caption, page)
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
 
     form = RecordForm(s, on_changed=lambda: refresh_grid(), on_new=lambda: setattr(grid, "selected", []))
 
@@ -360,6 +331,7 @@ def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = 
         show_flagged.on_value_change(lambda _: refresh_grid())
     grid.on_select(lambda e: form.load_row(e.selection[0][s.key]) if e.selection else None)
     refresh_grid()
+    on_activated(refresh_grid)                         # the list again when the tab is shown again
     form.new_row()
     if open_id is not None:
         form.load_row(open_id)                         # an unknown id leaves the form empty (new row)

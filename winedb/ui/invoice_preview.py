@@ -14,6 +14,7 @@ from winedb.invoice_print import invoice_document, padded, pdf_path, short_date,
 from winedb.settings import load_settings, logo_path, settings_path
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
+from winedb.ui.tabs import MENU
 
 
 def money(value) -> str:
@@ -60,7 +61,7 @@ def invoice_preview_page(invoice_id: int):
         ui.label(f"Invoice {invoice_id} – preview").classes("text-xl font-bold")
         ui.space()
         ui.link("Invoice lines", f"/invoice/{invoice_id}/lines")
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
     if doc is None:
         ui.label(problem).classes("text-negative")
         return

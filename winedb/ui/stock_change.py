@@ -7,6 +7,7 @@ from winedb.stock import add_movement, on_hand, recent_movements, wines_for_stoc
 from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 from winedb.validation import ValidationError, now_text
+from winedb.ui.tabs import MENU, close_tab, on_activated
 
 DETAIL_COLUMNS = ("name", "vintage", "producer", "country", "bottle_size", "item_type")
 HISTORY_COLUMNS = ("created_at", "quantity", "comment")
@@ -24,13 +25,9 @@ def _whole_number(value) -> int | float | None:
     return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
-def stock_change_form(wine_id: int | None = None, warehouse_id: int | None = None, *, close_text: str = "Cancel",
-                      on_close=None, boxed: bool = True) -> None:
-    """The stock change form, built in the current container: the buttons, the fields, the stock now and the
-    latest movements. The stock change page shows it in a card; the stock report shows it in a dialog over the
-    report (owner, 2026-12-08), with `close_text` "Close". `on_close` runs on the close button.
-
-    `wine_id` and `warehouse_id` are chosen at the start, if the pickers offer them."""
+def stock_change_form(wine_id: int | None = None, warehouse_id: int | None = None) -> None:
+    """The stock change form: the buttons, the fields, the stock now and the latest movements. `wine_id` and
+    `warehouse_id` are chosen at the start, if the pickers offer them."""
     conn = connect()
     try:
         items = wines_for_stock_change(conn)
@@ -39,10 +36,10 @@ def stock_change_form(wine_id: int | None = None, warehouse_id: int | None = Non
         conn.close()
 
     # Layout (owner): the buttons, then the form, then the list.
-    with (ui.card() if boxed else ui.column().classes("gap-2")).classes("w-full"):
+    with ui.card().classes("w-full"):
         with ui.row():
             save = ui.button("Save").props("no-caps").mark("stock-save")
-            ui.button(close_text, on_click=on_close).props("no-caps flat").mark("stock-close")
+            ui.button("Cancel", on_click=close_tab).props("no-caps flat").mark("stock-close")
         problems = ui.label("").classes("text-negative")
         with ui.row().classes("w-full no-wrap items-start gap-8"):
             with ui.column().classes("w-[34rem]"):
@@ -104,15 +101,17 @@ def stock_change_form(wine_id: int | None = None, warehouse_id: int | None = Non
     if warehouse_id in warehouse.options:
         warehouse.value = warehouse_id
     refresh()
+    on_activated(refresh)                              # the stock again when the tab is shown again
 
 
 @ui.page("/stock-change")
 def stock_change_page(wine_id: int | None = None, warehouse_id: int | None = None):
-    """`/stock-change?wine_id=10&warehouse_id=1` opens with that item and warehouse chosen."""
+    """`/stock-change?wine_id=10&warehouse_id=1` opens with that item and warehouse chosen (the edit icon of the
+    stock report opens it so, in a tab)."""
     with ui.header().classes("items-center"):
         ui.label("Stock change").classes("text-xl font-bold")
         ui.space()
         ui.link("Mass stock registration", "/stock-mass")
         ui.link("Stock report", "/stock-report")
-        ui.link("Main menu", "/")
-    stock_change_form(wine_id, warehouse_id, on_close=lambda: ui.navigate.to("/"))
+        ui.link("Main menu", MENU)
+    stock_change_form(wine_id, warehouse_id)

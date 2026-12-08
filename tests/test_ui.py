@@ -2,19 +2,25 @@
 hand-made database, so they also run in CI.
 
 The `user` fixture resets NiceGUI before each test, which removes the pages. The `screen` fixture
-therefore loads the page modules again after that reset."""
+therefore loads the page modules again after that reset.
+
+The simulated user runs no JavaScript, so the screens are not in the tab bar (tabs.py): the `screen` fixture
+answers each call to the tab bar with "not in a tab", and the screens move to the page instead. The `in_tab`
+fixture answers "done" and records the calls."""
+import asyncio
 import importlib
 import json
+import re
 import sys
 
 import pytest
-from nicegui import ui
+from nicegui import events, ui
 from nicegui.testing import User
 
 from winedb import __version__
 from winedb.db import connect
 
-PAGE_MODULES = ("winedb.ui.menu", "winedb.ui.stock_change", "winedb.ui.stock_mass", "winedb.ui.invoice_header", "winedb.ui.invoice_lines", "winedb.ui.invoice_preview", "winedb.ui.master_screens", "winedb.ui.closed_invoices", "winedb.ui.mailing_list", "winedb.ui.reports", "winedb.ui.settings_screen", "winedb.ui.app")
+PAGE_MODULES = ("winedb.ui.tabs", "winedb.ui.menu", "winedb.ui.stock_change", "winedb.ui.stock_mass", "winedb.ui.invoice_header", "winedb.ui.invoice_lines", "winedb.ui.invoice_preview", "winedb.ui.master_screens", "winedb.ui.closed_invoices", "winedb.ui.mailing_list", "winedb.ui.reports", "winedb.ui.settings_screen", "winedb.ui.app")
 
 
 @pytest.fixture
@@ -47,7 +53,38 @@ def db(tmp_path, monkeypatch):
 def screen(user: User, db) -> User:
     for name in PAGE_MODULES:
         importlib.reload(importlib.import_module(name))
+    user.javascript_rules[TAB_BAR_CALL] = lambda _: False        # not in a tab
     return user
+
+
+TAB_BAR_CALL = re.compile(r"wim\w+\(.*", re.S)
+
+
+@pytest.fixture
+def in_tab(screen: User) -> list[str]:
+    """The screen is in a tab of the tab bar. The list gets each call to the tab bar."""
+    calls = []
+    screen.javascript_rules[TAB_BAR_CALL] = lambda match: calls.append(match.group(0)) or True
+    return calls
+
+
+async def last_call(calls: list, count: int) -> str:
+    """The last call to the tab bar, once there are `count` calls (a click handler runs in the background)."""
+    for _ in range(100):
+        if len(calls) >= count:
+            return calls[-1]
+        await asyncio.sleep(0.02)
+    raise AssertionError(f"{len(calls)} calls to the tab bar: {calls}")
+
+
+def activate_tab(user: User) -> None:
+    """What the tab bar does when it shows the tab of the screen again (tabs.on_activated)."""
+    from winedb.ui.tabs import ACTIVATED
+    layout = user.client.layout
+    with user.client:
+        for listener in list(layout._event_listeners.values()):
+            if listener.type == ACTIVATED:
+                events.handle_event(listener.handler, events.GenericEventArguments(sender=layout, client=user.client, args=None))
 
 
 def element(user: User, kind, text: str):
@@ -69,7 +106,7 @@ def rows(db) -> list[tuple]:
 # --- Main menu (step 5) ---
 
 async def test_menu_lists_open_invoices_in_english(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     await screen.should_see("Wine Inventory Manager")
     await screen.should_see(f"v{__version__}")                         # the version, for support
     table = screen.find(ui.table).elements.pop()   # table cells are rows, not text that should_see finds
@@ -84,7 +121,7 @@ async def test_menu_lists_open_invoices_in_english(screen: User):
 
 
 async def test_menu_open_invoice_needs_a_selection_and_no_button_is_disabled_for_later(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     assert not element(screen, ui.button, "Open invoice lines").enabled
     # Since version 1.x every Access function is built: no menu button is shown disabled any more.
     needs_selection = {"Open invoice lines", "Generate invoice"}
@@ -93,14 +130,14 @@ async def test_menu_open_invoice_needs_a_selection_and_no_button_is_disabled_for
 
 
 async def test_menu_list_of_open_invoices_has_a_filter(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     search = screen.find(kind=ui.input, content="Filter the list").elements.pop()
     search.value = "Ørsted"
     assert screen.find(ui.table).elements.pop().filter == "Ørsted"     # the list filters on what is typed
 
 
 async def test_menu_stock_change_button_opens_the_screen(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     screen.find("Stock change").click()
     await screen.should_see("Latest 20 movements")
 
@@ -166,7 +203,7 @@ def excel(*lines) -> str:
 
 
 async def test_menu_mass_registration_button_opens_the_screen(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     screen.find("Mass stock registration").click()
     await screen.should_see("paste from Excel")
 
@@ -297,7 +334,7 @@ def header_row(db, invoice_id):
 
 
 async def test_menu_invoice_details_without_selection_opens_a_new_invoice(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     screen.find(marker="invoice").click()                  # the button "Invoice"
     await screen.should_see("New invoice")
 
@@ -390,7 +427,7 @@ def select_line(user: User, line_id: int):
 
 
 async def test_menu_open_invoice_opens_the_lines_of_the_selected_invoice(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     table = screen.find(ui.table).elements.pop()
     row = next(r for r in table.rows if r["invoice_id"] == 1)
     screen.find(ui.table).trigger("selection", {"rows": [row], "keys": [1], "added": True})   # the user clicks the row
@@ -528,7 +565,7 @@ def opened(screen: User, monkeypatch) -> list:
 
 
 async def test_menu_generate_invoice_opens_the_preview_of_the_selected_invoice(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     assert not element(screen, ui.button, "Generate invoice").enabled
     table = screen.find(ui.table).elements.pop()
     row = next(r for r in table.rows if r["invoice_id"] == 1)
@@ -626,7 +663,7 @@ def main_list(user: User):
 async def test_menu_master_data_buttons_open_the_screens(screen: User):
     for caption, title in (("Item list", "Items"), ("Maintain customers", "Customers"), ("Warehouses", "Warehouses"),
                            ("Reopen closed invoice", "Closed invoices"), ("Sales price list", "Sales prices")):
-        await screen.open("/")
+        await screen.open("/menu")
         assert element(screen, ui.button, caption).enabled
         screen.find(kind=ui.button, content=caption).click()
         await screen.should_see(title)
@@ -763,7 +800,7 @@ async def test_mailing_list_from_the_menu_shows_and_copies_the_addresses(screen:
             (8, 'Bent', ' bent@example.dk', 1, 0), (9, 'Hidden', 'h@example.dk', 1, 1);
     """)
     conn.close()
-    await screen.open("/")
+    await screen.open("/menu")
     screen.find(kind=ui.button, content="Export mailing list").click()
     await screen.should_see("2 addresses from all 2 customers")
     assert screen.find(marker="addresses").elements.pop().value == "bent@example.dk; aeble@example.dk"
@@ -785,7 +822,7 @@ async def test_mailing_list_from_the_menu_shows_and_copies_the_addresses(screen:
 async def test_every_report_button_of_the_menu_opens_its_screen(screen: User):
     for caption, title in (("Customer list", "Customer list"), ("Stock report", "Stock report"),
                            ("Excel export", "Excel export"), ("Advanced settings", "Advanced settings")):
-        await screen.open("/")
+        await screen.open("/menu")
         assert element(screen, ui.button, caption).enabled
         screen.find(kind=ui.button, content=caption).click()
         await screen.should_see(kind=ui.label, content=title)
@@ -827,7 +864,8 @@ async def test_stock_report_button_shows_and_hides_the_lines_with_stock_0(screen
     await screen.should_see("Latest 20 movements")
     assert screen.find(marker="stock-item").elements.pop().value == 11
     assert screen.find(marker="stock-warehouse").elements.pop().value is None
-    screen.find(marker="stock-close").click()
+    await screen.open("/stock-report")
+    screen.find(marker="toggle-zero").click()
     screen.find(marker="toggle-zero").click()                             # and hidden again
     assert [r["name"] for r in main_list(screen).rows] == ["Gone with stock", "Rosso"]
 
@@ -847,17 +885,13 @@ async def test_customer_list_edit_icon_opens_the_customer_card(screen: User, db)
     assert main_list(screen).columns[0]["name"] == "open"                 # the icon is the first column
     row = next(r for r in main_list(screen).rows if r["customer_id"] == 7)
     screen.find(marker="list").trigger("open_row", row)                   # what the browser sends on a click
-    await screen.should_see("Customer 7")                                 # the customer card, in a pane (owner)
-    await screen.should_see(marker="pane")
+    await screen.should_see("Customer 7")                                 # the Customers screen, with the card
     assert element(screen, ui.input, "Customer name").value == "Æble Ørsted"
+    assert [r["customer_id"] for r in main_list(screen).selected] == [7]
     element(screen, ui.input, "City").value = "Aarhus C"
     screen.find(marker="save").click()
     await screen.should_see("Customer 7 is saved.")
     assert query(db, "SELECT city FROM customers WHERE customer_id = 7") == [("Aarhus C",)]
-    screen.find(marker="close-pane").click()                              # back to the list, read again
-    await screen.should_not_see(marker="pane")
-    await screen.should_see("Customer list")
-    assert next(r for r in main_list(screen).rows if r["customer_id"] == 7)["city"] == "Aarhus C"
 
 
 async def test_stock_report_edit_icon_opens_a_stock_change_for_the_wine_and_warehouse(screen: User):
@@ -865,21 +899,70 @@ async def test_stock_report_edit_icon_opens_a_stock_change_for_the_wine_and_ware
     assert main_list(screen).columns[0]["name"] == "open"
     row = next(r for r in main_list(screen).rows if r["item_id"] == 10)
     screen.find(marker="list").trigger("open_row", row)
-    await screen.should_see("On-hand stock: 10")                          # Rosso in Main: 12 in, 2 sold; in a pane
+    await screen.should_see("On-hand stock: 10")                          # Rosso in Main: 12 in, 2 sold
     assert screen.find(marker="stock-item").elements.pop().value == 10
     assert screen.find(marker="stock-warehouse").elements.pop().value == 1
-    screen.find(marker="stock-quantity").elements.pop().value = -4
-    screen.find(marker="stock-save").click()
-    await screen.should_see("The stock change is saved.")
-    await screen.should_see("On-hand stock: 6")
-    screen.find(marker="stock-close").click()                             # back to the report, read again
-    await screen.should_not_see(marker="pane")
-    assert next(r for r in main_list(screen).rows if r["key"] == "1-10")["quantity"] == 6
-    await screen.should_see("Main: 6 bottles")
+
+
+# --- Tabs (owner, 2026-12-08) ---
+
+async def test_in_a_tab_the_menu_buttons_and_edit_icons_open_tabs(screen: User, in_tab: list):
+    await screen.open("/menu")
+    screen.find(kind=ui.button, content="Stock report").click()
+    await screen.should_see("Open invoices")                             # the menu stays; the tab bar opens a tab
+    assert await last_call(in_tab, 1) == 'wimOpen("/stock-report", "Stock report")'
+    screen.find(kind=ui.table).elements.pop().selected = []
+    screen.find(marker="invoice").click()
+    assert await last_call(in_tab, 2) == 'wimOpen("/invoice/new", "New invoice")'
+    await screen.open("/stock-report")
+    row = next(r for r in main_list(screen).rows if r["item_id"] == 10)
+    screen.find(marker="list").trigger("open_row", row)
+    await screen.should_see("Stock report")
+    assert await last_call(in_tab, 3) == 'wimOpen("/stock-change?wine_id=10&warehouse_id=1", "Stock change RA_10")'
+    await screen.open("/customer-list")
+    screen.find(marker="list").trigger("open_row", next(r for r in main_list(screen).rows if r["customer_id"] == 7))
+    assert await last_call(in_tab, 4) == 'wimOpen("/customers?customer=7", "Customer 7")'
+
+
+async def test_in_a_tab_back_closes_the_tab(screen: User, in_tab: list):
+    await screen.open("/stock-report")
+    screen.find(kind=ui.button, content="Back").click()
+    await screen.should_see("Stock report")                              # the tab bar closes the tab
+    assert await last_call(in_tab, 1) == "wimClose()"
+
+
+async def test_outside_a_tab_back_and_cancel_go_to_the_menu(screen: User):
+    await screen.open("/stock-report")
+    screen.find(kind=ui.button, content="Back").click()
+    await screen.should_see("Open invoices")
+
+
+async def test_the_tab_bar_page_starts_with_the_menu_tab():
+    from winedb.ui.tabs import MENU, SHELL_SCRIPT
+    assert f"add('{MENU}', 'Main menu', false, null)" in SHELL_SCRIPT
+
+
+async def test_a_list_reads_its_data_again_when_its_tab_is_shown_again(screen: User, db):
+    await screen.open("/stock-report")
+    screen.find(kind=ui.select, content="Warehouse").elements.pop().value = "Main"
+    conn = connect(db)
+    conn.execute("INSERT INTO stock_transactions (item_id, warehouse_id, quantity) VALUES (10, 1, 5)")
+    conn.commit()
+    conn.close()
+    activate_tab(screen)
+    await screen.should_see("Main: 15 bottles")
+    assert [(r["name"], r["quantity"]) for r in main_list(screen).rows] == [("Rosso", 15)]   # the choice stays
+    await screen.open("/menu")
+    conn = connect(db)
+    conn.execute("UPDATE invoice_header SET is_closed = 1 WHERE invoice_id = 1")
+    conn.commit()
+    conn.close()
+    activate_tab(screen)
+    assert 1 not in [r["invoice_id"] for r in screen.find(kind=ui.table).elements.pop().rows]
 
 
 async def test_every_list_has_a_copy_button_that_copies_the_filtered_rows(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     screen.find(kind=ui.input, content="Filter the list").elements.pop().value = "Ørsted"
     screen.find(marker="copy-open_invoices").click()
     await screen.should_see("2 rows are copied.")                         # invoices 4 and 1 (Ørsted), not 3
@@ -972,7 +1055,7 @@ async def test_open_invoice_has_no_reopen_button(screen: User):
 
 
 async def test_menu_groups_in_order_with_the_buttons_in_them(screen: User):
-    await screen.open("/")
+    await screen.open("/menu")
     groups = ("Invoice", "Stock", "Prices", "Master data maintenance", "Reports")
     items = sorted(screen.find(ui.label).elements | screen.find(ui.button).elements, key=lambda e: e.id)  # creation order
     menu = [("group" if isinstance(e, ui.label) else "button", e.text) for e in items
@@ -1022,14 +1105,14 @@ async def test_line_comment_can_have_several_lines(screen: User, db):
 
 
 async def test_columns_can_be_hidden_and_the_choice_is_remembered(screen: User, db):
-    await screen.open("/")
+    await screen.open("/menu")
     table = screen.find(ui.table).elements.pop()
     assert table.props["visible-columns"] == [c["name"] for c in table.columns]          # all shown at first
     screen.find(marker="columns-open_invoices").click()
     screen.find(marker="column-open_invoices-customer_id").click()                     # untick "Customer no."
     assert "customer_id" not in table.props["visible-columns"]
     assert json.loads((db.parent / "columns.json").read_text(encoding="utf-8")) == {"open_invoices": {"hidden": ["customer_id"]}}
-    await screen.open("/")                                                              # the next time: still hidden
+    await screen.open("/menu")                                                              # the next time: still hidden
     table = screen.find(ui.table).elements.pop()
     assert "customer_id" not in table.props["visible-columns"] and "invoice_id" in table.props["visible-columns"]
     await screen.should_not_see(marker="column-open_invoices-invoice_id")               # the first column cannot be hidden

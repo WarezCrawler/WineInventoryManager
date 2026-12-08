@@ -10,6 +10,7 @@ from winedb.masterdata import list_warehouses
 from winedb.stock import add_movements, wines_for_stock_change
 from winedb.ui.labels import label
 from winedb.validation import ValidationError
+from winedb.ui.tabs import MENU, close_tab
 
 HELP = ("Click a cell and paste from Excel (Ctrl+V): the copied cells fill the grid from that cell down and to the "
         "right. As in Access, the last row is always a new, empty row: the grid grows by the rows you paste or type. "
@@ -109,14 +110,14 @@ def stock_mass_page():
         ui.label("Mass stock registration").classes("text-xl font-bold")
         ui.space()
         ui.link("Stock change", "/stock-change")
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
 
     ui.label(HELP).classes("text-sm opacity-80")
     with ui.row():
         check_button = ui.button("Check").props("no-caps")
         save_button = ui.button("Save all").props("no-caps")
         clear_button = ui.button("Clear").props("no-caps flat")
-        ui.button("Cancel", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+        ui.button("Cancel", on_click=close_tab).props("no-caps flat")
     summary = ui.label("").classes("font-bold")
 
     conn = connect()

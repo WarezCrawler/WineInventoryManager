@@ -7,11 +7,9 @@ from winedb.db import connect
 from winedb.reports import (NO_MOVEMENTS, consistency_check, customer_list, export_path, export_rows, stock_report, stock_totals,
                             write_xlsx)
 from winedb.ui.columns import column_chooser
-from winedb.ui.forms import open_pane, open_record_pane
 from winedb.ui.invoice_preview import open_file
 from winedb.ui.labels import label
-from winedb.ui.master_screens import CUSTOMERS
-from winedb.ui.stock_change import stock_change_form
+from winedb.ui.tabs import MENU, close_tab, on_activated, open_tab
 
 ALL_WAREHOUSES = "All warehouses"
 
@@ -20,7 +18,7 @@ def _header(title: str) -> None:
     with ui.header().classes("items-center"):
         ui.label(title).classes("text-xl font-bold")
         ui.space()
-        ui.link("Main menu", "/")
+        ui.link("Main menu", MENU)
 
 
 def _columns(names, right=()) -> list[dict]:
@@ -33,7 +31,7 @@ EDIT_COLUMN = {"name": "open", "label": "Edit", "field": "open", "align": "cente
 
 def _edit_icon(table: ui.table, tooltip: str, on_open) -> None:
     """An edit icon in the column "open" (EDIT_COLUMN, the first column) of each row. A click runs
-    `on_open(row)`, which opens the row in a pane over the report (forms.open_pane)."""
+    `on_open(row)`, which opens the row in a tab (owner, 2026-12-08)."""
     table.add_slot("body-cell-open", f"""
         <q-td :props="props">
             <q-btn flat dense round size="sm" icon="edit" color="primary"
@@ -49,9 +47,9 @@ def stock_report_page():
     _header("Stock report")
     data: dict = {"rows": [], "zero": False}
 
-    with ui.column().classes("w-full max-w-6xl"):
+    with ui.column().classes("w-full"):
         with ui.row():                       # layout (owner): the buttons above
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
         info = ui.label("").classes("text-sm")
         totals_row = ui.row().classes("gap-6").mark("totals")
         # The same field style (dense) for the picker and the filter, so their captions and values line up (owner).
@@ -108,27 +106,25 @@ def stock_report_page():
         load()
         show()
 
-    def open_stock_change(row: dict) -> None:
-        """The stock change of the item and warehouse in a pane over the report; the report is read again
-        when the pane closes (owner, 2026-12-08)."""
-        def build(close) -> None:
-            ui.label("Stock change").classes("text-xl font-bold")
-            stock_change_form(row["item_id"], row["warehouse_id"], close_text="Close", on_close=close, boxed=False)
-        open_pane(build, on_close=reload)
+    def open_stock_change(row: dict):
+        """The stock change of the item and warehouse in a tab (owner, 2026-12-08)."""
+        place = f"&warehouse_id={row['warehouse_id']}" if row["warehouse_id"] is not None else ""
+        return open_tab(f"/stock-change?wine_id={row['item_id']}{place}", f"Stock change {row['item_code']}")
 
     _edit_icon(table, "Open a stock change for this item in this warehouse", open_stock_change)
     zero_button.on_click(toggle_zero)
     warehouse.on_value_change(lambda _: show())
     reload()
+    on_activated(reload)                 # the report again when the tab is shown again; the choices stay
 
 
 @ui.page("/customer-list")
 def customer_list_page():
     _header("Customer list")
 
-    with ui.column().classes("w-full max-w-6xl"):
+    with ui.column().classes("w-full"):
         with ui.row():
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
         count = ui.label("").classes("text-sm")
         search = ui.input("Filter the list").props("clearable dense").classes("w-80")
         columns = [EDIT_COLUMN] + _columns(
@@ -145,10 +141,11 @@ def customer_list_page():
             conn.close()
         count.text = f"{len(table.rows)} customers that are not hidden, by name."
 
-    # The customer card opens in a pane over the list; the list is read again when the pane closes (owner).
+    # The customer card opens in a tab (owner, 2026-12-08); the list is read again when its tab is shown again.
     _edit_icon(table, "Open the customer card",
-               lambda row: open_record_pane(CUSTOMERS, row["customer_id"], on_close=load))
+               lambda row: open_tab(f"/customers?customer={row['customer_id']}", f"Customer {row['customer_id']}"))
     load()
+    on_activated(load)
 
 
 @ui.page("/excel-export")
@@ -161,10 +158,10 @@ def excel_export_page():
         conn.close()
     _header("Excel export")
 
-    with ui.column().classes("w-full max-w-5xl"):
+    with ui.column().classes("w-full"):
         with ui.row():
             create = ui.button("Create Excel file", icon="table_view").props("no-caps")
-            ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            ui.button("Back", on_click=close_tab).props("no-caps flat")
         ui.label(f"{len(rows):,} rows: every stock movement and every invoice line, with the item, the warehouse, "
                  "the invoice and the customer. A sale has a negative quantity. Lines of deleted invoices and "
                  "cancelled lines are left out. The file is saved in the folder \"exports\" in the data folder "
