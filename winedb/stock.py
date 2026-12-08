@@ -125,13 +125,37 @@ def add_movements(conn: sqlite3.Connection, rows: list[dict]) -> list[int]:
         return [conn.execute(_INSERT, v).lastrowid for v in values]
 
 
-def recent_movements(conn: sqlite3.Connection, item_id: int, warehouse_id: int, limit: int = 20) -> list[dict]:
-    """Return the latest stock movements of one wine in one warehouse, newest first. Rows without a date
-    come last."""
-    rows = conn.execute(
-        "SELECT stock_line_id, created_at, quantity, comment FROM stock_transactions"
-        " WHERE item_id = ? AND warehouse_id = ?"
-        " ORDER BY created_at IS NULL, created_at DESC, stock_line_id DESC LIMIT ?",
-        (item_id, warehouse_id, limit),
+STOCK_CHANGE, SALE = "Stock change", "Sale"
+
+# The rows of the on-hand formula (_ON_HAND) for one item in one warehouse, each with its date and source.
+_HISTORY = """
+    SELECT * FROM (
+    SELECT 'S' || s.stock_line_id AS key, ? AS movement_kind, s.created_at, COALESCE(s.quantity, 0) AS quantity, s.comment,
+           NULL AS invoice_id, s.stock_line_id AS line_id, 0 AS sort_kind
+    FROM stock_transactions AS s
+    WHERE s.item_id = ? AND s.warehouse_id = ?
+    UNION ALL
+    SELECT 'L' || l.sales_line_id, ?, COALESCE(l.created_at, h.invoice_date), -COALESCE(l.quantity, 0), l.comment,
+           l.invoice_id, l.sales_line_id, 1
+    FROM invoice_lines AS l
+        LEFT JOIN invoice_header AS h ON h.invoice_id = l.invoice_id
+    WHERE l.item_id = ? AND l.warehouse_id = ? AND COALESCE(h.is_deleted, 0) = 0 AND COALESCE(l.is_deleted, 0) = 0
     )
-    return [dict(r) for r in rows]
+    ORDER BY created_at IS NOT NULL, created_at, sort_kind, line_id"""
+
+
+def movement_history(conn: sqlite3.Connection, item_id: int, warehouse_id: int) -> list[dict]:
+    """Every row that makes the on-hand stock of one item in one warehouse, newest first (owner, 2026-12-08):
+    the stock movements and the sales (the invoice lines, with a negative quantity), with the same rows left
+    out as in the on-hand formula (lines of deleted invoices, cancelled lines).
+
+    `stock_after` is the running total: the stock after the row. It counts from the oldest row, so the newest
+    row has the on-hand stock. A row without a date counts as the oldest (as in Access, its age is unknown); a
+    sale without a line date has the date of its invoice."""
+    rows = [dict(r) for r in conn.execute(_HISTORY, (STOCK_CHANGE, item_id, warehouse_id, SALE, item_id, warehouse_id))]
+    total = 0
+    for r in rows:
+        total += r["quantity"]
+        r["stock_after"] = total
+        del r["sort_kind"]
+    return rows[::-1]

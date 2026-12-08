@@ -22,6 +22,7 @@ This version adds the Access functions that were not in version 1.0.0, a databas
 - The screens say "item" instead of "wine", for example "Item list" and "Item code". The data and the invoice PDF do not change.
 - The item pickers show the code without the word "Code", for example "TBeGr_HA11 – Grauburgunder 2011 (Hvid, Alm)".
 - The lists of the reports, the mailing list and the closed invoices use the full width of the window, so all columns fit.
+- **Stock change:** the list below the form shows all movements of the item in the warehouse, 20 to a page, not only the latest 20. It also shows the sales on invoices, and the column "Stock after" shows the stock after each movement.
 - Every menu button now works. Version 1.0.0 showed the reports as disabled buttons.
 - The program shows the version "1.1.0-dev" until the release.
 

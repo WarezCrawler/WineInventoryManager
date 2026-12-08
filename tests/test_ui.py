@@ -139,7 +139,7 @@ async def test_menu_list_of_open_invoices_has_a_filter(screen: User):
 async def test_menu_stock_change_button_opens_the_screen(screen: User):
     await screen.open("/menu")
     screen.find("Stock change").click()
-    await screen.should_see("Latest 20 movements")
+    await screen.should_see("Movements of this item")
 
 
 # --- Stock change screen (step 6) ---
@@ -151,7 +151,9 @@ async def test_stock_change_shows_stock_and_saves(screen: User, db):
     await screen.should_see("On-hand stock: 10")           # 12 in, 2 sold
     await screen.should_see("Country: Italien")            # wine details, data as it is
     history = screen.find(ui.table).elements.pop()
-    assert [(r["quantity"], r["comment"]) for r in history.rows] == [(12, "Opening")]   # latest movements
+    # All movements and sales, newest first, with the stock after each. The sale of the fixture has no date: oldest.
+    assert [(r["quantity"], r["comment"], r["stock_after"]) for r in history.rows] == [(12, "Opening", 10), (-2, None, -2)]
+    assert history.props["pagination"]["rowsPerPage"] == 20
     element(screen, ui.number, "Quantity").value = -3
     await screen.should_see("after this change: 7")
     element(screen, ui.input, "Comment").value = "Tasting"
@@ -159,7 +161,7 @@ async def test_stock_change_shows_stock_and_saves(screen: User, db):
     screen.find("Save").click()
     await screen.should_see("The stock change is saved.")
     await screen.should_see("On-hand stock: 7")
-    assert [r["quantity"] for r in history.rows] == [-3, 12]                          # the new movement is first
+    assert [(r["quantity"], r["stock_after"]) for r in history.rows] == [(-3, 7), (12, 10), (-2, -2)]   # the new one first
     assert rows(db)[-1] == (10, 1, -3, "Tasting", "2026-11-21 10:00:00")
     assert element(screen, ui.number, "Quantity").value is None   # ready for the next change
 
@@ -861,7 +863,7 @@ async def test_stock_report_button_shows_and_hides_the_lines_with_stock_0(screen
     # The edit icon of an item without movements opens a stock change for the item, with no warehouse chosen.
     blanc = next(r for r in main_list(screen).rows if r["item_id"] == 11)
     screen.find(marker="list").trigger("open_row", blanc)
-    await screen.should_see("Latest 20 movements")
+    await screen.should_see("Movements of this item")
     assert screen.find(marker="stock-item").elements.pop().value == 11
     assert screen.find(marker="stock-warehouse").elements.pop().value is None
     await screen.open("/stock-report")

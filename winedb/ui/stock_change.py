@@ -3,14 +3,16 @@ from nicegui import ui
 
 from winedb.db import connect
 from winedb.masterdata import get_item, list_warehouses
-from winedb.stock import add_movement, on_hand, recent_movements, wines_for_stock_change
+from winedb.stock import add_movement, movement_history, on_hand, wines_for_stock_change
 from winedb.ui.columns import column_chooser
 from winedb.ui.labels import label
 from winedb.validation import ValidationError, now_text
 from winedb.ui.tabs import MENU, close_tab, on_activated
 
 DETAIL_COLUMNS = ("name", "vintage", "producer", "country", "bottle_size", "item_type")
-HISTORY_COLUMNS = ("created_at", "quantity", "comment")
+# The history (owner, 2026-12-08): every movement and sale, 20 to a page, with the stock after each one.
+HISTORY_COLUMNS = ("created_at", "movement_kind", "quantity", "stock_after", "invoice_id", "comment")
+HISTORY_RIGHT = ("quantity", "stock_after", "invoice_id")
 
 
 def _item_text(item: dict) -> str:
@@ -55,13 +57,16 @@ def stock_change_form(wine_id: int | None = None, warehouse_id: int | None = Non
                 date = ui.input(f"{label('created_at')} (YYYY-MM-DD HH:MM:SS)", value=now_text()).classes("w-full")
         stock_now = ui.label("").classes("font-bold")
 
-    ui.label("Latest 20 movements of this item in this warehouse").classes("text-lg font-bold")
-    columns = [{"name": c, "label": label(c), "field": c, "align": "left"} for c in HISTORY_COLUMNS]
-    history = ui.table(columns=columns, rows=[], row_key="stock_line_id").props("dense").classes("w-full")        .mark("stock-history")
+    ui.label("Movements of this item in this warehouse, newest first").classes("text-lg font-bold")
+    ui.label("The stock changes and the sales on invoices, with the stock after each one. Lines of deleted "
+             "invoices and cancelled lines do not count.").classes("text-sm opacity-80")
+    columns = [{"name": c, "label": label(c), "field": c, "align": "right" if c in HISTORY_RIGHT else "left"}
+               for c in HISTORY_COLUMNS]
+    history = ui.table(columns=columns, rows=[], row_key="key", pagination=20).props("dense").classes("w-full")        .mark("stock-history")
     column_chooser(history, "stock_movements")
 
     def refresh() -> None:
-        """Show the item details, the stock now and after the change, and the latest movements."""
+        """Show the item details, the stock now and after the change, and the movements."""
         conn = connect()
         try:
             item = get_item(conn, wine.value) if wine.value is not None else None
@@ -70,7 +75,7 @@ def stock_change_form(wine_id: int | None = None, warehouse_id: int | None = Non
                 stock_now.text, history.rows = "", []
                 return
             current = on_hand(conn, wine.value, warehouse.value)
-            rows = recent_movements(conn, wine.value, warehouse.value)
+            rows = movement_history(conn, wine.value, warehouse.value)
         finally:
             conn.close()
         change = _whole_number(quantity.value)

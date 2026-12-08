@@ -19,7 +19,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 
 ## 2. Stock adjustment (§6.2, §5.3)
 - 2.1 Add or remove stock for an item and warehouse (signed quantity, comment, date; the fields of the Access form): **Done**
-- 2.2 Show current stock and stock after the change, and the latest movements: **Done**
+- 2.2 Show current stock and stock after the change, and all movements of the item in the warehouse (stock changes and sales, newest first, 20 to a page, with the stock after each one; owner, 2026-12-08): **Done**
 - 2.3 Mass stock registration: an editable grid; paste many stock changes from Excel or type them (warehouse, item id or code, quantity, comment), check, then save all or nothing (replaces the Access button "Import vinlager tilgange/afgange", §6.2.1): **Done**
 - 2.4 Structured stock count: a count session per warehouse, counted quantity per item, differences shown and booked in one step (after the stock ledger, see [Design_Evaluation.md](Design_Evaluation.md) step 2b.1): **Later**
 

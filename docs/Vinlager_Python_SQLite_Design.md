@@ -271,7 +271,7 @@ The user fills in the fields in this order:
 
 These are the fields of the Access form; version 1 adds none (decision 14 in §10). The item picker starts each row with the item code (`item_code`, Access `Vin_UID`), for example "SAbSe_RA09 – Seleccion Personal 2009 (Rød, Alm)". The picker does not show the word "Code" (owner, 2026-12-08); the picker of the invoice lines (§6.4) does the same. It lists the wines that Access listed, with one difference (owner decision, 2026-11-21): a discontinued wine whose stock over all warehouses is 0 is hidden. A discontinued wine with stock (also negative stock) stays, marked "(discontinued)", after the active wines, so that its stock can still be corrected. The rule is `stock.wines_for_stock_change()`. Mass registration (§6.2.1) accepts every wine.
 
-Then the user clicks **Save** or **Cancel**. While the user types, the screen shows the on-hand stock now and after the change. Below the fields, it shows the 20 latest stock movements for the selected wine and warehouse.
+Then the user clicks **Save** or **Cancel**. While the user types, the screen shows the on-hand stock now and after the change. Below the fields, it shows **all movements** of the selected item in the selected warehouse, newest first, 20 to a page (owner, 2026-12-08; before, the 20 latest stock movements only). The list has the stock changes and the sales on invoices (an invoice line, with a negative quantity and its invoice number), the same rows as the on-hand formula (§5.3): lines of deleted invoices and cancelled lines are left out. The column **Stock after** is the running total, the stock after each row, counted from the oldest row, so the newest row shows the on-hand stock. A row without a date counts as the oldest; a sale without a line date has the date of its invoice. The data function is `stock.movement_history()`.
 
 **Open from the stock report (owner, 2026-12-08):** the edit icon of a row of the stock report (§6.7) opens `/stock-change?wine_id=<item>&warehouse_id=<warehouse>` in a new tab, with the item and the warehouse already chosen. For an item without any stock movement, only the item is chosen. **Cancel** closes the tab and shows the stock report again, which reads its data again.
 
@@ -376,7 +376,7 @@ WineInventoryManager/   # project root
     settings.py      # settings.json in the data folder (decisions 13 and 20), logo_path(), move_old_files()
     migrations/      # 001_init.sql (§4), then 002_..., numbered
     logic.py         # pure functions without database access: line_amounts(), default_cost()
-    stock.py         # on_hand(), add_movement(), recent_movements()
+    stock.py         # on_hand(), add_movement(), movement_history()
     invoices.py      # open_invoices(), get/save_header(), lines(), save_line(), close()
     invoice_print.py # the invoice document and its PDF (ReportLab): invoice_document(), write_pdf()
     masterdata.py    # items, prices, customers, warehouses: read, save, the Access "delete" (step 10), mailing list

@@ -19,6 +19,8 @@ LABELS = {
     "created_at": "Date",
     "quantity": "Quantity",
     "comment": "Comment",
+    "movement_kind": "Movement",
+    "stock_after": "Stock after",
     "invoice_date": "Invoice date",
     "sales_line_id": "Line no.",
     "warehouse_name": "Warehouse",
