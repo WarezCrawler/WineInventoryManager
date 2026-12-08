@@ -40,7 +40,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 ## 5. Customers
 - 5.1 Browse the customer table: **Done** (table browser)
 - 5.2 Maintain customers: add, edit, delete (= hide, as Access): **Done** (§6.6)
-- 5.3 Customer list report (on screen; the customers that are not hidden, by name and postal code, as the Access report rKundeListe; the edit icon on a row opens the customer card on the Customers screen): **Done** (§6.7, version 1.x)
+- 5.3 Customer list report (on screen; the customers that are not hidden, by name and postal code, as the Access report rKundeListe; the edit icon on a row opens the customer card in a pane over the list, see 10.9): **Done** (§6.7, version 1.x)
 - 5.4 Mailing list export (menu Reports, "Export mailing list": the addresses separated by "; ", a button that copies them, and the customers below; tick customers to use only their addresses): **Done** (§6.7, version 1.x)
 
 ## 6. Items, prices and warehouses
@@ -51,7 +51,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 6.5 Maintain warehouses: add, edit (no delete, as Access): **Done** (§6.6)
 
 ## 7. Reports
-- 7.1 Current stock report, including negative stock (on screen; by warehouse and type with the total of each warehouse, every item with a stock other than 0, also a discontinued item (Access left out discontinued items); the button "Show stock 0" also lists the lines with stock 0 and the items without any stock movement, but never a discontinued item with stock 0; the edit icon on a row opens a stock change for that item in that warehouse): **Done** (§6.7, version 1.x)
+- 7.1 Current stock report, including negative stock (on screen; by warehouse and type with the total of each warehouse, every item with a stock other than 0, also a discontinued item (Access left out discontinued items); the button "Show stock 0" also lists the lines with stock 0 and the items without any stock movement, but never a discontinued item with stock 0; the edit icon on a row opens a stock change for that item in that warehouse, in a pane over the report, see 10.9): **Done** (§6.7, version 1.x)
 - 7.2 Export to Excel (an .xlsx file in `data\exports`, one row per stock movement and per invoice line, as the Access query uVinlager_Excel): **Done** (§6.7, version 1.x)
 - 7.3 Consistency check (on the Excel export screen: the export against the tables; rows, quantity and sales, as the Access query "Consistency Check"): **Done** (§6.7, version 1.x)
 
@@ -76,3 +76,4 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 10.6 Show or hide the columns of each list; the choice is remembered in `data\columns.json`: **Done**
 - 10.7 Copy and paste: any text and table cell can be selected and copied (Ctrl+C) in the program window; the "Copy" button of each list copies the rows that pass the filter, with the shown columns, to paste into Excel: **Done**
 - 10.8 The screens call the products "items", not "wines" (owner, 2026-12-08; the stock also holds products that are not wine). An item picker shows the code, the name, the vintage, the type and the size, for example "TBeGr_HA11 – Grauburgunder 2011 (Hvid, Alm)": **Done**
+- 10.9 A record opened from a list or a report (the edit icons) opens in a pane over that screen. Closing the pane ("Close", Escape or a click outside it) returns to the list, which is read again, so it shows the change (owner, 2026-12-08): **Done**

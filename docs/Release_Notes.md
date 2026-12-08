@@ -8,8 +8,8 @@ This version adds the Access functions that were not in version 1.0.0, a databas
 
 - **Copy an invoice:** the button "Copy invoice" on the Invoice screen makes a new, open invoice for a customer you choose, dated today, with the same lines and prices. Cancelled lines are not copied.
 - **Mailing list:** Reports > "Export mailing list" shows the email addresses of the customers on the mailing list, ready for the Bcc field. Tick customers to use only their addresses.
-- **Stock report:** the stock of each item in each warehouse, with the total of each warehouse. A stock other than 0 is always shown, also for a discontinued item (Access left out discontinued items). "Show stock 0" also shows the lines with stock 0 of the items that are not discontinued. The edit icon on a row opens a stock change for that item.
-- **Customer list:** the customers that are not hidden. The edit icon on a row opens the customer card.
+- **Stock report:** the stock of each item in each warehouse, with the total of each warehouse. A stock other than 0 is always shown, also for a discontinued item (Access left out discontinued items). "Show stock 0" also shows the lines with stock 0 of the items that are not discontinued. The edit icon on a row opens a stock change for that item in a pane over the report; when you close the pane, the report shows the new stock.
+- **Customer list:** the customers that are not hidden. The edit icon on a row opens the customer card in a pane over the list.
 - **Excel export:** an `.xlsx` file with every stock movement and every invoice line, in `data\exports`. The consistency check on the same screen compares the export with the database.
 - **Advanced settings:** edit the invoice texts, the PDF folder, the logo, the colour of the heading bar and the backup folder.
 - **Database backup and restore:** on Advanced settings. A restore asks you to type "restore", and it makes an automatic backup first.

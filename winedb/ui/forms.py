@@ -170,9 +170,163 @@ def shown_value(f: Field, value):
     return "" if value is None else str(value)
 
 
+class RecordForm:
+    """The edit panel of a master data screen: the buttons, the fields and the `extra` part of the screen
+    (for an item: its prices). The master screen shows it above its list; open_record_pane() shows it in a
+    pane over another screen.
+
+    `on_changed()` runs after a save or a (un)flag, `on_new()` after the form is cleared for a new row.
+    `close` = (caption, handler) adds a close button next to the other buttons."""
+
+    def __init__(self, s: Screen, on_changed: Callable = lambda: None, on_new: Callable = lambda: None,
+                 close: tuple[str, Callable] | None = None):
+        self.s, self.on_changed, self.on_new = s, on_changed, on_new
+        self.state = {"id": None, "stored": {}, "unshown": set()}
+        conn = connect()
+        try:
+            suggestions = {f.name: f.suggest(conn) if f.suggest else [] for f in s.fields}
+        finally:
+            conn.close()
+
+        # Layout (owner): the buttons, then the form, then the list.
+        with ui.card().classes("w-full"):
+            self.panel_title = ui.label("").classes("text-lg font-bold")
+            with ui.row().classes("items-center"):
+                ui.button("Save", on_click=self.on_save).props("no-caps").mark("save")
+                ui.button(f"New {s.noun}", on_click=self.new_row).props("no-caps flat")
+                ui.button("Undo", on_click=lambda: self.load_row(self.state["id"]) if self.state["id"] else self.new_row())\
+                    .props("no-caps flat")
+                self.flag_button = ui.button("", on_click=self.on_flag).props("no-caps flat color=negative").mark("flag") \
+                    if s.flag else None
+                if close:
+                    ui.button(close[0], on_click=close[1]).props("no-caps flat").mark("close-pane")
+                if s.no_delete_text:
+                    ui.label(s.no_delete_text).classes("text-sm opacity-70")
+                inputs = {f.name: ToggleButton(f.caption or label(f.name), f.name) for f in s.fields if f.kind == "toggle"}
+            self.problems = ui.label("").classes("text-negative")
+            self.flag_text = ui.label("").classes("font-bold text-warning")
+            by_name = {f.name: f for f in s.fields if f.kind != "toggle"}
+            if s.rows:
+                assert sorted(n for row in s.rows for n in row) == sorted(by_name), "every field must be in a row"
+                with ui.grid(columns=3).classes("w-full gap-x-6"):
+                    for row in s.rows:
+                        for name in row:
+                            inputs[name] = make_input(by_name[name], suggestions[name])
+                            if len(row) == 1:
+                                inputs[name].classes("col-span-3")
+                        for _ in range(3 - len(row) if len(row) > 1 else 0):
+                            ui.element("div")                       # keeps the next row starting in column 1
+            else:
+                with ui.grid(columns=2).classes("w-full gap-x-6"):
+                    for f in by_name.values():
+                        inputs[f.name] = make_input(f, suggestions[f.name])
+        self.inputs = inputs
+        self.show_extra = s.extra() if s.extra else None
+        watch_marks(inputs)
+
+    def set_values(self, row: dict) -> None:
+        self.state["unshown"] = set()
+        for f in self.s.fields:
+            value = row.get(f.name, f.default)
+            shown = shown_value(f, value)
+            if f.kind in ("whole", "number") and value is not None and shown is None:
+                self.state["unshown"].add(f.name)     # keep the old value unless the user types a new one
+            self.inputs[f.name].value = shown
+        self.problems.text = ""
+        for element in self.inputs.values():
+            clear_mark(element)
+
+    def values(self) -> dict:
+        result = {}
+        for f in self.s.fields:
+            value = self.inputs[f.name].value
+            if f.name in self.state["unshown"] and value is None:
+                value = self.state["stored"].get(f.name)
+            result[f.name] = value
+        return result
+
+    def new_row(self) -> None:
+        self.state["id"], self.state["stored"] = None, {}
+        self.on_new()
+        self.panel_title.text = f"New {self.s.noun}"
+        self.flag_text.text = ""
+        self.set_values({})
+        if self.flag_button:
+            self.flag_button.disable()
+        if self.show_extra:
+            self.show_extra(None)
+
+    def load_row(self, row_id) -> None:
+        s = self.s
+        conn = connect()
+        try:
+            row = s.get(conn, row_id)
+        finally:
+            conn.close()
+        if row is None:
+            self.new_row()
+            return
+        self.state["id"], self.state["stored"] = row_id, row
+        self.panel_title.text = f"{s.noun.capitalize()} {row_id}"
+        self.set_values(row)
+        if s.flag:
+            flagged = bool(row.get(s.flag.name))
+            self.flag_text.text = s.flag.flagged_text if flagged else ""
+            self.flag_button.text = s.flag.restore_caption if flagged else s.flag.delete_caption
+            self.flag_button.enable()
+        if self.show_extra:
+            self.show_extra(row_id)
+
+    def on_save(self) -> None:
+        s = self.s
+        row_id = run_write(lambda conn: s.save(conn, self.values(), self.state["id"]), self.inputs, self.problems,
+                           f"The {s.noun} is not saved")
+        if row_id is None:
+            return
+        ui.notify(f"{s.noun.capitalize()} {row_id} is saved.", type="positive")
+        self.on_changed()
+        self.load_row(row_id)                          # stays on the row, so a new item can get its prices
+
+    async def on_flag(self) -> None:
+        s, row_id = self.s, self.state["id"]
+        flagged = bool(self.state["stored"].get(s.flag.name))
+        if not flagged and not await confirm(s.flag.question.format(id=row_id), s.flag.delete_caption, "flag"):
+            return
+        if run_write(lambda conn: s.flag.set(conn, row_id, not flagged) or True, self.inputs, self.problems,
+                     f"The {s.noun} is not changed") is None:
+            return
+        ui.notify((s.flag.undone if flagged else s.flag.done).format(id=row_id), type="positive")
+        self.on_changed()
+        self.load_row(row_id)
+
+
+def open_pane(build: Callable, on_close: Callable = lambda: None) -> None:
+    """Open a pane (a wide dialog) over the current screen (owner, 2026-12-08: a record opened from a list or
+    a report opens in a pane, so closing the pane returns to the list). `build(close)` builds the content;
+    `close()` closes the pane. Escape and a click outside the pane also close it. `on_close()` runs after
+    the pane is closed, for example to reload the list."""
+    with ui.dialog().props("full-width") as dialog, ui.card().classes("w-full").mark("pane"):
+        build(dialog.close)
+
+    def closed(e) -> None:
+        if not e.value:
+            on_close()
+            dialog.delete()
+
+    dialog.on_value_change(closed)
+    dialog.open()
+
+
+def open_record_pane(s: Screen, row_id, on_close: Callable = lambda: None) -> None:
+    """Open the record `row_id` of a master data screen in a pane, with its full edit panel."""
+    def build(close) -> None:
+        RecordForm(s, close=("Close", close)).load_row(row_id)
+    open_pane(build, on_close)
+
+
 def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = ()) -> None:
-    """Build a master data screen: header, filter, list, edit panel and buttons. `open_id` loads that row into the
-    form at once (for example from the customer list); `links` are extra (caption, page) links in the header."""
+    """Build a master data screen: header, edit panel (RecordForm), filter and list. `open_id` loads that row
+    into the form at once; `links` are extra (caption, page) links in the header."""
     with ui.header().classes("items-center"):
         ui.label(s.title).classes("text-xl font-bold")
         ui.space()
@@ -180,42 +334,7 @@ def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = 
             ui.link(caption, page)
         ui.link("Main menu", "/")
 
-    conn = connect()
-    try:
-        suggestions = {f.name: f.suggest(conn) if f.suggest else [] for f in s.fields}
-    finally:
-        conn.close()
-
-    # Layout (owner): the buttons, then the form, then the list.
-    state = {"id": None, "stored": {}, "unshown": set()}
-    with ui.card().classes("w-full"):
-        panel_title = ui.label("").classes("text-lg font-bold")
-        with ui.row().classes("items-center"):
-            save_button = ui.button("Save").props("no-caps").mark("save")
-            ui.button(f"New {s.noun}", on_click=lambda: new_row()).props("no-caps flat")
-            ui.button("Undo", on_click=lambda: load_row(state["id"]) if state["id"] else new_row()).props("no-caps flat")
-            flag_button = ui.button("").props("no-caps flat color=negative").mark("flag") if s.flag else None
-            if s.no_delete_text:
-                ui.label(s.no_delete_text).classes("text-sm opacity-70")
-            inputs = {f.name: ToggleButton(f.caption or label(f.name), f.name) for f in s.fields if f.kind == "toggle"}
-        problems = ui.label("").classes("text-negative")
-        flag_text = ui.label("").classes("font-bold text-warning")
-        by_name = {f.name: f for f in s.fields if f.kind != "toggle"}
-        if s.rows:
-            assert sorted(n for row in s.rows for n in row) == sorted(by_name), "every field must be in a row"
-            with ui.grid(columns=3).classes("w-full gap-x-6"):
-                for row in s.rows:
-                    for name in row:
-                        inputs[name] = make_input(by_name[name], suggestions[name])
-                        if len(row) == 1:
-                            inputs[name].classes("col-span-3")
-                    for _ in range(3 - len(row) if len(row) > 1 else 0):
-                        ui.element("div")                       # keeps the next row starting in column 1
-        else:
-            with ui.grid(columns=2).classes("w-full gap-x-6"):
-                for f in by_name.values():
-                    inputs[f.name] = make_input(f, suggestions[f.name])
-    show_extra = s.extra() if s.extra else None
+    form = RecordForm(s, on_changed=lambda: refresh_grid(), on_new=lambda: setattr(grid, "selected", []))
 
     with ui.row().classes("items-center gap-6"):
         search = ui.input("Filter the list").props("clearable dense").classes("w-80")
@@ -225,7 +344,6 @@ def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = 
     grid = ui.table(columns=columns, rows=[], row_key=s.key, selection="single", pagination=12).props("dense").mark("list")
     grid.classes("w-full").bind_filter_from(search, "value")
     column_chooser(grid, s.list_key or f"{s.noun}_list")
-    watch_marks(inputs)
 
     def flagged_rows(rows):
         flags = [f.name for f in s.fields if f.kind in ("flag", "toggle")] + ([s.flag.name] if s.flag else [])
@@ -238,88 +356,12 @@ def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = 
         finally:
             conn.close()
 
-    def set_values(row: dict) -> None:
-        state["unshown"] = set()
-        for f in s.fields:
-            value = row.get(f.name, f.default)
-            shown = shown_value(f, value)
-            if f.kind in ("whole", "number") and value is not None and shown is None:
-                state["unshown"].add(f.name)          # keep the old value unless the user types a new one
-            inputs[f.name].value = shown
-        problems.text = ""
-        for element in inputs.values():
-            clear_mark(element)
-
-    def values() -> dict:
-        result = {}
-        for f in s.fields:
-            value = inputs[f.name].value
-            if f.name in state["unshown"] and value is None:
-                value = state["stored"].get(f.name)
-            result[f.name] = value
-        return result
-
-    def new_row() -> None:
-        state["id"], state["stored"] = None, {}
-        grid.selected = []
-        panel_title.text = f"New {s.noun}"
-        flag_text.text = ""
-        set_values({})
-        if flag_button:
-            flag_button.disable()
-        if show_extra:
-            show_extra(None)
-
-    def load_row(row_id) -> None:
-        conn = connect()
-        try:
-            row = s.get(conn, row_id)
-        finally:
-            conn.close()
-        if row is None:
-            new_row()
-            return
-        state["id"], state["stored"] = row_id, row
-        panel_title.text = f"{s.noun.capitalize()} {row_id}"
-        set_values(row)
-        if s.flag:
-            flagged = bool(row.get(s.flag.name))
-            flag_text.text = s.flag.flagged_text if flagged else ""
-            flag_button.text = s.flag.restore_caption if flagged else s.flag.delete_caption
-            flag_button.enable()
-        if show_extra:
-            show_extra(row_id)
-
-    def on_save() -> None:
-        row_id = run_write(lambda conn: s.save(conn, values(), state["id"]), inputs, problems,
-                           f"The {s.noun} is not saved")
-        if row_id is None:
-            return
-        ui.notify(f"{s.noun.capitalize()} {row_id} is saved.", type="positive")
-        refresh_grid()
-        load_row(row_id)                               # stays on the row, so a new wine can get its prices
-
-    async def on_flag() -> None:
-        row_id = state["id"]
-        flagged = bool(state["stored"].get(s.flag.name))
-        if not flagged and not await confirm(s.flag.question.format(id=row_id), s.flag.delete_caption, "flag"):
-            return
-        if run_write(lambda conn: s.flag.set(conn, row_id, not flagged) or True, inputs, problems,
-                     f"The {s.noun} is not changed") is None:
-            return
-        ui.notify((s.flag.undone if flagged else s.flag.done).format(id=row_id), type="positive")
-        refresh_grid()
-        load_row(row_id)
-
-    save_button.on_click(on_save)
-    if flag_button:
-        flag_button.on_click(on_flag)
     if show_flagged:
         show_flagged.on_value_change(lambda _: refresh_grid())
-    grid.on_select(lambda e: load_row(e.selection[0][s.key]) if e.selection else None)
+    grid.on_select(lambda e: form.load_row(e.selection[0][s.key]) if e.selection else None)
     refresh_grid()
-    new_row()
+    form.new_row()
     if open_id is not None:
-        load_row(open_id)                              # an unknown id leaves the form empty (new row)
-        if state["id"] is not None:
+        form.load_row(open_id)                         # an unknown id leaves the form empty (new row)
+        if form.state["id"] is not None:
             grid.selected = [r for r in grid.rows if r[s.key] == open_id]

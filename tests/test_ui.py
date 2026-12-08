@@ -821,13 +821,13 @@ async def test_stock_report_button_shows_and_hides_the_lines_with_stock_0(screen
         ("(no stock movements)", "Blanc", 0)]
     await screen.should_see("Hide stock 0")
     await screen.should_see("Total: 40 bottles")                         # the totals stay the same
-    # The edit icon of a wine without movements opens a stock change for the wine, with no warehouse chosen.
+    # The edit icon of an item without movements opens a stock change for the item, with no warehouse chosen.
     blanc = next(r for r in main_list(screen).rows if r["item_id"] == 11)
     screen.find(marker="list").trigger("open_row", blanc)
     await screen.should_see("Latest 20 movements")
-    assert element(screen, ui.select, "Item").value == 11
-    await screen.open("/stock-report")
-    screen.find(marker="toggle-zero").click()
+    assert screen.find(marker="stock-item").elements.pop().value == 11
+    assert screen.find(marker="stock-warehouse").elements.pop().value is None
+    screen.find(marker="stock-close").click()
     screen.find(marker="toggle-zero").click()                             # and hidden again
     assert [r["name"] for r in main_list(screen).rows] == ["Gone with stock", "Rosso"]
 
@@ -847,13 +847,17 @@ async def test_customer_list_edit_icon_opens_the_customer_card(screen: User, db)
     assert main_list(screen).columns[0]["name"] == "open"                 # the icon is the first column
     row = next(r for r in main_list(screen).rows if r["customer_id"] == 7)
     screen.find(marker="list").trigger("open_row", row)                   # what the browser sends on a click
-    await screen.should_see("Customer 7")                                 # the Customers screen, with the card
+    await screen.should_see("Customer 7")                                 # the customer card, in a pane (owner)
+    await screen.should_see(marker="pane")
     assert element(screen, ui.input, "Customer name").value == "Æble Ørsted"
-    assert [r["customer_id"] for r in main_list(screen).selected] == [7]
     element(screen, ui.input, "City").value = "Aarhus C"
     screen.find(marker="save").click()
     await screen.should_see("Customer 7 is saved.")
     assert query(db, "SELECT city FROM customers WHERE customer_id = 7") == [("Aarhus C",)]
+    screen.find(marker="close-pane").click()                              # back to the list, read again
+    await screen.should_not_see(marker="pane")
+    await screen.should_see("Customer list")
+    assert next(r for r in main_list(screen).rows if r["customer_id"] == 7)["city"] == "Aarhus C"
 
 
 async def test_stock_report_edit_icon_opens_a_stock_change_for_the_wine_and_warehouse(screen: User):
@@ -861,8 +865,17 @@ async def test_stock_report_edit_icon_opens_a_stock_change_for_the_wine_and_ware
     assert main_list(screen).columns[0]["name"] == "open"
     row = next(r for r in main_list(screen).rows if r["item_id"] == 10)
     screen.find(marker="list").trigger("open_row", row)
-    await screen.should_see("On-hand stock: 10")                          # Rosso in Main: 12 in, 2 sold
-    assert element(screen, ui.select, "Item").value == 10 and element(screen, ui.select, "Warehouse").value == 1
+    await screen.should_see("On-hand stock: 10")                          # Rosso in Main: 12 in, 2 sold; in a pane
+    assert screen.find(marker="stock-item").elements.pop().value == 10
+    assert screen.find(marker="stock-warehouse").elements.pop().value == 1
+    screen.find(marker="stock-quantity").elements.pop().value = -4
+    screen.find(marker="stock-save").click()
+    await screen.should_see("The stock change is saved.")
+    await screen.should_see("On-hand stock: 6")
+    screen.find(marker="stock-close").click()                             # back to the report, read again
+    await screen.should_not_see(marker="pane")
+    assert next(r for r in main_list(screen).rows if r["key"] == "1-10")["quantity"] == 6
+    await screen.should_see("Main: 6 bottles")
 
 
 async def test_every_list_has_a_copy_button_that_copies_the_filtered_rows(screen: User):

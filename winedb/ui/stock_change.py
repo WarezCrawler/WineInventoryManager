@@ -24,10 +24,13 @@ def _whole_number(value) -> int | float | None:
     return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
-@ui.page("/stock-change")
-def stock_change_page(wine_id: int | None = None, warehouse_id: int | None = None):
-    """`/stock-change?wine_id=10&warehouse_id=1` opens with that wine and warehouse chosen (the edit icon of the
-    stock report)."""
+def stock_change_form(wine_id: int | None = None, warehouse_id: int | None = None, *, close_text: str = "Cancel",
+                      on_close=None, boxed: bool = True) -> None:
+    """The stock change form, built in the current container: the buttons, the fields, the stock now and the
+    latest movements. The stock change page shows it in a card; the stock report shows it in a dialog over the
+    report (owner, 2026-12-08), with `close_text` "Close". `on_close` runs on the close button.
+
+    `wine_id` and `warehouse_id` are chosen at the start, if the pickers offer them."""
     conn = connect()
     try:
         items = wines_for_stock_change(conn)
@@ -35,40 +38,33 @@ def stock_change_page(wine_id: int | None = None, warehouse_id: int | None = Non
     finally:
         conn.close()
 
-    with ui.header().classes("items-center"):
-        ui.label("Stock change").classes("text-xl font-bold")
-        ui.space()
-        ui.link("Mass stock registration", "/stock-mass")
-        ui.link("Stock report", "/stock-report")
-        ui.link("Main menu", "/")
-
     # Layout (owner): the buttons, then the form, then the list.
-    with ui.card().classes("w-full"):
+    with (ui.card() if boxed else ui.column().classes("gap-2")).classes("w-full"):
         with ui.row():
-            save = ui.button("Save").props("no-caps")
-            ui.button("Cancel", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
+            save = ui.button("Save").props("no-caps").mark("stock-save")
+            ui.button(close_text, on_click=on_close).props("no-caps flat").mark("stock-close")
         problems = ui.label("").classes("text-negative")
         with ui.row().classes("w-full no-wrap items-start gap-8"):
             with ui.column().classes("w-[34rem]"):
                 wine = ui.select({i["item_id"]: _item_text(i) for i in items}, label="Item (type the code or the name)",
-                                 with_input=True, clearable=True).classes("w-full")
+                                 with_input=True, clearable=True).classes("w-full").mark("stock-item")
                 details = ui.label("").classes("text-sm opacity-80")
                 warehouse = ui.select({w["warehouse_id"]: w["warehouse_name"] or f"Warehouse {w['warehouse_id']}" for w in warehouses},
                                       label=label("warehouse_id"),
-                                      value=warehouses[0]["warehouse_id"] if len(warehouses) == 1 else None).classes("w-full")
+                                      value=warehouses[0]["warehouse_id"] if len(warehouses) == 1 else None)                    .classes("w-full").mark("stock-warehouse")
             with ui.column().classes("w-[34rem]"):
-                quantity = ui.number(label="Quantity (negative to remove stock)", step=1, precision=0).classes("w-full")
-                comment = ui.input(label("comment")).classes("w-full")
+                quantity = ui.number(label="Quantity (negative to remove stock)", step=1, precision=0)                    .classes("w-full").mark("stock-quantity")
+                comment = ui.input(label("comment")).classes("w-full").mark("stock-comment")
                 date = ui.input(f"{label('created_at')} (YYYY-MM-DD HH:MM:SS)", value=now_text()).classes("w-full")
         stock_now = ui.label("").classes("font-bold")
 
     ui.label("Latest 20 movements of this item in this warehouse").classes("text-lg font-bold")
     columns = [{"name": c, "label": label(c), "field": c, "align": "left"} for c in HISTORY_COLUMNS]
-    history = ui.table(columns=columns, rows=[], row_key="stock_line_id").props("dense").classes("w-full")
+    history = ui.table(columns=columns, rows=[], row_key="stock_line_id").props("dense").classes("w-full")        .mark("stock-history")
     column_chooser(history, "stock_movements")
 
     def refresh() -> None:
-        """Show the wine details, the stock now and after the change, and the latest movements."""
+        """Show the item details, the stock now and after the change, and the latest movements."""
         conn = connect()
         try:
             item = get_item(conn, wine.value) if wine.value is not None else None
@@ -103,9 +99,20 @@ def stock_change_page(wine_id: int | None = None, warehouse_id: int | None = Non
     for field in (wine, warehouse, quantity):
         field.on_value_change(lambda _: refresh())
     save.on_click(save_change)
-    # Values from the address: only a wine or warehouse that the pickers offer is chosen.
     if wine_id in wine.options:
         wine.value = wine_id
     if warehouse_id in warehouse.options:
         warehouse.value = warehouse_id
     refresh()
+
+
+@ui.page("/stock-change")
+def stock_change_page(wine_id: int | None = None, warehouse_id: int | None = None):
+    """`/stock-change?wine_id=10&warehouse_id=1` opens with that item and warehouse chosen."""
+    with ui.header().classes("items-center"):
+        ui.label("Stock change").classes("text-xl font-bold")
+        ui.space()
+        ui.link("Mass stock registration", "/stock-mass")
+        ui.link("Stock report", "/stock-report")
+        ui.link("Main menu", "/")
+    stock_change_form(wine_id, warehouse_id, on_close=lambda: ui.navigate.to("/"))
