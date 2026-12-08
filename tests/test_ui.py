@@ -881,6 +881,33 @@ async def test_settings_screen_backs_up_the_database(screen: User, db):
     assert [r["name"] for r in main_list_rows(screen, "backups")] == [files[0].name]
 
 
+async def test_restore_needs_the_word_restore_and_brings_back_the_backup(screen: User, db):
+    await screen.open("/settings")
+    screen.find(kind=ui.button, content="Back up the database now").click()
+    await screen.should_see("The database is backed up.")
+    conn = connect(db)
+    conn.execute("UPDATE customers SET city = 'Later' WHERE customer_id = 7")
+    conn.commit()
+    conn.close()
+    restore = element(screen, ui.button, "Restore selected backup")
+    assert not restore.enabled                                            # nothing selected yet
+    backup = main_list_rows(screen, "backups")[0]
+    screen.find(marker="backups").trigger("selection", {"rows": [backup], "keys": [backup["name"]], "added": True})
+    assert restore.enabled
+    screen.find(kind=ui.button, content="Restore selected backup").click()
+    await screen.should_see("Everything entered after that backup is lost.")
+    go = screen.find(marker="confirm-restore").elements.pop()
+    screen.find(marker="confirm-text").elements.pop().value = "yes"
+    assert not go.enabled                                                 # only the word "restore" works
+    screen.find(marker="confirm-text").elements.pop().value = " Restore "
+    assert go.enabled
+    screen.find(marker="confirm-restore").click()
+    await screen.should_see("is restored")
+    assert query(db, "SELECT city FROM customers WHERE customer_id = 7") == [("Århus",)]
+    automatic = list((db.parent / "backups").glob("* automatic before restore.db"))
+    assert len(automatic) == 1
+
+
 def main_list_rows(user: User, marker: str) -> list[dict]:
     return user.find(marker=marker).elements.pop().rows
 
