@@ -23,7 +23,7 @@ def closed_invoices_page():
         ui.space()
         ui.link("Main menu", "/")
 
-    ui.label("Pick an invoice and open it. Its Invoice screen has the button \"Reopen invoice\".").classes("text-sm")
+    ui.label("Pick an invoice and open it. Its Invoice screen has the buttons \"Reopen invoice\" and \"Copy invoice\".").classes("text-sm")
     open_button = ui.button("Open invoice", on_click=lambda: ui.navigate.to(f"/invoice/{table.selected[0]['invoice_id']}"))
     open_button.props("no-caps").disable()
     search = ui.input("Filter the list").props("clearable dense").classes("w-80")

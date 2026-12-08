@@ -263,3 +263,52 @@ def test_a_line_of_another_invoice_is_refused(sale):
     line_id = save_line(conn, other, line())
     with pytest.raises(ValidationError, match="not a line of invoice"):
         save_line(conn, number, line(), line_id)
+
+
+# --- Copy an invoice (version 1.x, item 1) ---
+
+from winedb.invoices import copy_invoice  # noqa: E402
+
+
+def test_copy_makes_an_open_invoice_for_the_new_customer_dated_today(sale):
+    conn, source = sale
+    first = save_line(conn, source, line(quantity=3, discount=15, comment="gift"))
+    wrong = save_line(conn, source, line(quantity=6))
+    second = save_line(conn, source, line(item_id=101, sales_price=99.5, price_type=None, vat_rate=0, cost_price=0))
+    cancel_line(conn, source, wrong)
+    update_header(conn, source, {"hide_subtotals": True, "comment": "Original"})
+    close(conn, source)                                   # Access copied the closed flag; the copy is always open
+
+    number = copy_invoice(conn, source, 8)
+    assert stored(conn, number) == {"invoice_id": number, "customer_id": 8, "is_closed": 0, "comment": None,
+                                    "warehouse_id": 1, "invoice_date": date.today().strftime("%Y-%m-%d 00:00:00"),
+                                    "hide_subtotals": 1, "is_deleted": 0}
+    copied = lines(conn, number)
+    assert len(copied) == 2                                # the cancelled line is not copied
+    keys = ("item_id", "warehouse_id", "quantity", "sales_price", "price_type", "vat_rate", "discount", "cost_price",
+            "amount_ex_vat", "amount_incl_vat", "amount_cost", "comment", "is_deleted")
+    originals = {r["sales_line_id"]: r for r in lines(conn, source)}
+    for new, old_id in zip(copied, (first, second)):
+        assert {k: new[k] for k in keys} == {k: originals[old_id][k] for k in keys}
+        assert new["created_at"] >= originals[old_id]["created_at"]
+    assert totals(conn, number) == totals(conn, source)
+    assert stored(conn, source)["is_closed"] == 1 and len(lines(conn, source)) == 3   # the source is unchanged
+
+
+def test_copy_needs_a_real_customer_and_source_and_writes_nothing_otherwise(sale):
+    conn, source = sale
+    save_line(conn, source, line())
+    count = conn.execute("SELECT (SELECT COUNT(*) FROM invoice_header), (SELECT COUNT(*) FROM invoice_lines)").fetchone()
+    for customer in (None, 0, 99):
+        with pytest.raises(ValidationError, match="Choose a customer"):
+            copy_invoice(conn, source, customer)
+    with pytest.raises(ValidationError, match="does not exist"):
+        copy_invoice(conn, 999, 8)
+    assert conn.execute("SELECT (SELECT COUNT(*) FROM invoice_header), (SELECT COUNT(*) FROM invoice_lines)").fetchone() == count
+
+
+def test_copy_of_an_old_draft_keeps_its_values_without_checking_them(conn):
+    # Invoice 54: customer 0, no warehouse, no date, no lines (legacy rows are never checked).
+    number = copy_invoice(conn, 54, 7)
+    assert stored(conn, number)["warehouse_id"] is None and stored(conn, number)["hide_subtotals"] == 0
+    assert lines(conn, number) == []
