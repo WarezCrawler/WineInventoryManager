@@ -119,3 +119,47 @@ def test_a_broken_columns_file_is_never_overwritten(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="cannot be read"):
         save_hidden_columns("invoice_lines", ["discount"])
     assert columns_path().read_text(encoding="utf-8") == "{broken"               # protected: left as it is
+
+
+# --- Settings screen (version 1.x, item 3) ---
+
+from winedb.settings import update_settings  # noqa: E402
+from winedb.validation import ValidationError  # noqa: E402
+
+
+def test_update_checks_only_changed_values_and_keeps_the_rest(monkeypatch, tmp_path):
+    monkeypatch.setenv("WINE_DB_PATH", str(tmp_path / "wine.db"))
+    path = tmp_path / "settings.json"
+    # An old value that breaks a rule (a folder that is gone) never stops a change of another value.
+    save_settings({**{k: "" for k in KEYS}, "invoice_pdf_folder": str(tmp_path / "gone"), "extra": "kept"}, path)
+    values = update_settings({"invoice_address": " Vej 1\n8000 Århus "}, path)
+    assert values["invoice_address"] == "Vej 1\n8000 Århus"
+    assert load_settings(path)["extra"] == "kept" and load_settings(path)["invoice_pdf_folder"].endswith("gone")
+
+
+def test_update_reports_every_problem_and_writes_nothing(monkeypatch, tmp_path):
+    monkeypatch.setenv("WINE_DB_PATH", str(tmp_path / "wine.db"))
+    path = tmp_path / "settings.json"
+    save_settings({k: "" for k in KEYS}, path)
+    before = path.read_text(encoding="utf-8")
+    with pytest.raises(ValidationError) as e:
+        update_settings({"invoice_pdf_folder": str(tmp_path / "missing"), "logo_file": "logo.jpg",
+                         "header_colour": "red", "invoice_address": "x"}, path)
+    assert len(e.value.problems) == 3
+    with pytest.raises(ValidationError, match="does not exist"):
+        update_settings({"logo_file": "logo.png"}, path)            # a .png that is not in the data folder
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_update_accepts_good_and_empty_values(monkeypatch, tmp_path):
+    monkeypatch.setenv("WINE_DB_PATH", str(tmp_path / "wine.db"))
+    path = tmp_path / "settings.json"
+    (tmp_path / "logo.svg").write_text("<svg/>", encoding="utf-8")
+    (tmp_path / "pdfs").mkdir()
+    values = update_settings({"invoice_pdf_folder": f'"{tmp_path / "pdfs"}"', "logo_file": "logo.svg",
+                              "header_colour": "#7b1e3a"}, path)
+    assert (values["invoice_pdf_folder"], values["logo_file"], values["header_colour"]) == (
+        str(tmp_path / "pdfs"), "logo.svg", "#7b1e3a")
+    assert update_settings({"invoice_pdf_folder": "", "logo_file": ""}, path)["logo_file"] == ""
+    with pytest.raises(ValueError, match="Unknown setting"):
+        update_settings({"colour": "#fff"}, path)

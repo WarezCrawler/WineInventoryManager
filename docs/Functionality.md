@@ -11,9 +11,9 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 1.2 Open invoice lines for the selected invoice: **Done**
 - 1.3 Open invoice header for the selected invoice, or create a new one: **Done**
 - 1.4 Open stock adjustment: **Done**
-- 1.5 Open customer list: **Later**
-- 1.6 Open current stock report: **Later**
-- 1.7 Buttons for the Later functions shown disabled: **Done**
+- 1.5 Open customer list: **Done** (version 1.x)
+- 1.6 Open current stock report: **Done** (version 1.x)
+- 1.7 Buttons for the Later functions shown disabled: **Done**; since version 1.x every menu button works
 - 1.9 The menu on the left in groups (Invoice, Stock, Prices, Master data maintenance, Reports), the open invoices on the right: **Done**
 - 1.8 Quit: **Done**
 
@@ -40,7 +40,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 ## 5. Customers
 - 5.1 Browse the customer table: **Done** (table browser)
 - 5.2 Maintain customers: add, edit, delete (= hide, as Access): **Done** (§6.6)
-- 5.3 Customer list report: **Later**
+- 5.3 Customer list report (on screen; the customers that are not hidden, by name and postal code, as the Access report rKundeListe): **Done** (§9, version 1.x)
 - 5.4 Mailing list export (menu Reports, "Export mailing list": the addresses separated by "; ", a button that copies them, and the customers below): **Done** (§9, version 1.x)
 
 ## 6. Wines, prices and warehouses
@@ -51,13 +51,14 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 6.5 Maintain warehouses: add, edit (no delete, as Access): **Done** (§6.6)
 
 ## 7. Reports
-- 7.1 Current stock report, including negative stock: **Later**
-- 7.2 Export to Excel: **Later**
+- 7.1 Current stock report, including negative stock (on screen; by warehouse and type with the total of each warehouse, wines that are not discontinued and have a stock other than 0, as the Access report rVinliste): **Done** (§9, version 1.x)
+- 7.2 Export to Excel (an .xlsx file in `data\exports`, one row per stock movement and per invoice line, as the Access query uVinlager_Excel): **Done** (§9, version 1.x)
+- 7.3 Consistency check (on the Excel export screen: the export against the tables; rows, quantity and sales, as the Access query "Consistency Check"): **Done** (§9, version 1.x)
 
 ## 8. Settings
 - 8.1 Settings in `settings.json` in the data folder, not in the database: the invoice texts and the PDF save folder (filled by the Access import), the logo file (`logo_file`, .png or .svg) and the colour of the heading bar (`header_colour`): **Done**
 - 8.3 All user data in one folder (`data\`): the database, the settings, the logo and, by default, the invoice PDFs; the build keeps it, and a backup is a copy of it (decision 20): **Done**
-- 8.2 Screen to view and edit the settings: **Later**
+- 8.2 Screen to view and edit the settings (menu Reports, "Advanced settings"; only the changed values are checked): **Done** (§9, version 1.x)
 
 ## 9. Database and migration
 - 9.1 The database file is created on first start, and upgraded by numbered migrations with a backup first: **Done**

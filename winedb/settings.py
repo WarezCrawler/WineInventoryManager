@@ -86,6 +86,42 @@ def header_colours(settings: dict) -> tuple[str, str] | None:
     return f"#{digits.upper()}", ("#333333" if light else "#FFFFFF")
 
 
+def _setting_problem(key: str, value: str) -> str | None:
+    """The problem with one setting, or None. Empty is always allowed: it means the standard behaviour."""
+    if not value:
+        return None
+    if key == "invoice_pdf_folder" and not Path(value).is_dir():
+        return f"The PDF folder does not exist: {value}. Create it first, or leave the field empty."
+    if key == "logo_file":
+        if Path(value).suffix.lower() not in LOGO_TYPES:
+            return "The logo must be a .png or .svg file."
+        if logo_path({"logo_file": value}) is None:
+            return f"The logo file does not exist: {value}. A name without a folder is looked up in the data folder."
+    if key == "header_colour" and header_colours({"header_colour": value}) is None:
+        return "Enter the heading colour as #RRGGBB or #RGB, for example #7B1E3A, or leave it empty."
+    return None
+
+
+def update_settings(changes: dict[str, str], path: Path | str | None = None) -> dict[str, str]:
+    """Change settings from the settings screen and return all settings. Only the changed values are checked
+    (validate on write), every problem is reported at once, and nothing is written if there is a problem. The
+    other values in the file, also unknown keys, are kept."""
+    from winedb.validation import ValidationError
+    current = load_settings(path)
+    clean = {}
+    for key, value in changes.items():
+        if key not in KEYS:
+            raise ValueError(f"Unknown setting: {key}")
+        clean[key] = (value or "").strip().strip('"') if key in ("invoice_pdf_folder", "logo_file", "header_colour") \
+            else (value or "").strip()
+    problems = [p for p in (_setting_problem(k, v) for k, v in clean.items() if v != current[k]) if p]
+    if problems:
+        raise ValidationError(problems)
+    values = {**current, **clean}
+    save_settings(values, path)
+    return values
+
+
 def move_old_files() -> list[str]:
     """Move the files that earlier versions kept next to the program into the data folder (once, at start):
     settings.json, and logo.png, which then becomes the setting `logo_file`. A file is moved only if the data

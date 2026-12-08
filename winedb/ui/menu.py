@@ -16,9 +16,10 @@ NO_CUSTOMER = "(no customer)"
 STOCK_BUTTONS = [("Stock change", "/stock-change"), ("Mass stock registration", "/stock-mass")]
 PRICE_BUTTONS = [("Sales price list", "/wines"), ("Cost price list", "/wines")]
 MASTER_DATA_BUTTONS = [("Wine list", "/wines"), ("Maintain customers", "/customers"), ("Warehouses", "/warehouses")]
-# (caption, page). A page of None: an Access function that comes later (design doc §9), shown but disabled.
-REPORT_BUTTONS = [("Customer list", None), ("Stock report", None), ("Export mailing list", "/mailing-list"),
-                  ("Advanced settings", None)]
+# The Access reports and tools, all built in version 1.x. "Excel export" also shows the consistency check.
+REPORT_BUTTONS = [("Customer list", "/customer-list"), ("Stock report", "/stock-report"),
+                  ("Export mailing list", "/mailing-list"), ("Excel export", "/excel-export"),
+                  ("Advanced settings", "/settings")]
 
 
 def _rows() -> list[dict]:
@@ -105,9 +106,6 @@ def menu_page():
                 go(caption, path, "no-caps dense flat")
             group("Reports")
             for caption, path in REPORT_BUTTONS:
-                if path:
-                    go(caption, path, "no-caps dense flat")
-                else:
-                    ui.button(caption).props("no-caps dense flat disable").classes("w-full").tooltip("Comes later")
+                go(caption, path, "no-caps dense flat")
             ui.separator().classes("mt-3")
             ui.button("Quit", on_click=app.shutdown).props("no-caps dense outline").classes("w-full")

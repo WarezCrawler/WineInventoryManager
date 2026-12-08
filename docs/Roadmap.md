@@ -5,7 +5,7 @@ This page shows the plan on one page: what each version contains, in which order
 | Version | Goal | Status |
 |---|---|---|
 | **1** | Replace the Access app. Copy its functions and data with minimal change. | **Released as v1.0.0** (2026-11-28, [release notes](Release_Notes.md)). The import of the live Access file follows. |
-| **1.x** | The Access functions that are not in version 1 (backlog). | In progress: copy an invoice and the mailing list are done |
+| **1.x** | The Access functions that are not in version 1 (backlog). | Done on `develop` (all six items); release as v1.1.0 next |
 | **2** | Modules, a real stock ledger, stock count, orders and deliveries. | Designed, not started |
 | **3** | Accounting, with accounts receivable and banking as optional modules. | Outline only |
 
@@ -74,10 +74,10 @@ The Access functions that are not in version 1, in about this order of priority 
 
 1. Copy an invoice: **done**. Differences from Access (owner, 2026-12-08): the copy is always open, also when the source invoice is closed (Access copied the closed flag), and cancelled lines are not copied. As in Access, the lines keep their prices and the comment stays empty.
 2. Mailing list export: **done**. As in Access, plus a button that copies the addresses and the list of the customers. Each address is listed once and without spaces around it (in the Access data 128 customers have 123 different addresses).
-3. Settings screen
-4. Stock report and customer list
-5. Excel export
-6. Consistency check query
+3. Settings screen: **done** (menu Reports, "Advanced settings"). It edits `settings.json`; only the changed values are checked.
+4. Stock report and customer list: **done**, on screen only (owner, 2026-12-08), no PDF. The stock report uses the stock of the app, so lines of deleted invoices do not count (difference 4).
+5. Excel export: **done**, as an `.xlsx` file (owner, 2026-12-08) in `data\exports`. Difference from Access: one row per stock movement and per invoice line, with its number; Access grouped equal rows of the same day. Cancelled lines are left out, like the lines of deleted invoices.
+6. Consistency check: **done**, on the Excel export screen. It checks the export against the tables: the rows, the total stock and the sales excl. VAT.
 
 The stock import (mass registration) moved into version 1, step 6, the invoice PDF into step 9, and the master data screens and reopening an invoice into step 10 (owner, 2026-11-25: simple editing of the lists is needed for the app to work; a dedicated master data module comes later).
 
