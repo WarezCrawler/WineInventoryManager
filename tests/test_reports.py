@@ -49,21 +49,29 @@ def sales(conn):
 def test_stock_report_is_the_access_report_by_warehouse_type_name(sales):
     conn, _ = sales
     rows = stock_report(conn)
-    # Not discontinued (item 3), stock other than 0 (item 5 is 0), negative stock shown (item 4).
+    # Stock other than 0 (item 5 is 0), negative stock shown (item 4), discontinued with stock shown (item 3).
     assert [(r["warehouse_name"], r["item_type"], r["name"], r["quantity"]) for r in rows] == [
-        ("Fridge", "Hvid", "Blanc", 6), ("Main", "Rød", "Amarone", -1), ("Main", "Rød", "Rosso", 22)]
-    assert stock_totals(rows) == [("Fridge", 6), ("Main", 21)]
+        ("Fridge", "Hvid", "Blanc", 6), ("Main", "Rød", "Amarone", -1), ("Main", "Rød", "Gone", 5),
+        ("Main", "Rød", "Rosso", 22)]
+    assert [r["is_discontinued"] for r in rows] == [0, 0, 1, 0]
+    assert stock_totals(rows) == [("Fridge", 6), ("Main", 26)]
 
 
 def test_stock_report_can_include_the_lines_with_stock_0(sales):
     conn, _ = sales
-    conn.execute("INSERT INTO items (item_id, item_code, name, vintage, item_type) VALUES (6, 'F', 'Never moved', 2015, 'Rød')")
+    conn.executescript("""
+        INSERT INTO items (item_id, item_code, name, vintage, item_type, is_discontinued) VALUES
+            (6, 'F', 'Never moved', 2015, 'Rød', NULL), (7, 'G', 'Old empty', 2000, 'Rød', 1),
+            (8, 'H', 'Old never moved', 2000, 'Rød', 1);
+        INSERT INTO stock_transactions (item_id, warehouse_id, quantity) VALUES (7, 1, 4), (7, 1, -4);
+    """)
     rows = stock_report(conn, include_zero=True)
+    # Stock 0 of a discontinued item (7 and 8) is never shown.
     assert [(r["warehouse_name"], r["name"], r["quantity"]) for r in rows] == [
-        ("Fridge", "Blanc", 6), ("Main", "Amarone", -1), ("Main", "Empty", 0), ("Main", "Rosso", 22),
-        ("(no stock movements)", "Never moved", 0)]                       # no movements: last, no warehouse
+        ("Fridge", "Blanc", 6), ("Main", "Amarone", -1), ("Main", "Empty", 0), ("Main", "Gone", 5),
+        ("Main", "Rosso", 22), ("(no stock movements)", "Never moved", 0)]   # no movements: last, no warehouse
     assert rows[-1]["warehouse_id"] is None
-    assert stock_totals(rows) == [("Fridge", 6), ("Main", 21)]            # the totals do not change
+    assert stock_totals(rows) == [("Fridge", 6), ("Main", 26)]            # the totals do not change
 
 
 def test_customer_list_has_the_customers_that_are_not_hidden_by_name_and_postal_code(conn):

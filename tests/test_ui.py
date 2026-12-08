@@ -797,11 +797,11 @@ async def test_stock_report_shows_totals_and_filters_by_warehouse(screen: User, 
     conn.commit()
     conn.close()
     await screen.open("/stock-report")
-    # Rosso: 12 in, 2 sold. "Gone with stock" (30 in the Fridge) is discontinued: left out, as in Access.
-    assert [(r["warehouse_name"], r["name"], r["quantity"]) for r in main_list(screen).rows] == [
-        ("Fridge", "Blanc", 6), ("Main", "Rosso", 10)]
-    await screen.should_see("Fridge: 6 bottles")
-    await screen.should_see("Total: 16 bottles")
+    # Rosso: 12 in, 2 sold. "Gone with stock" (30 in the Fridge) is discontinued but has stock: shown (owner).
+    assert [(r["warehouse_name"], r["name"], r["quantity"], r["is_discontinued"]) for r in main_list(screen).rows] == [
+        ("Fridge", "Gone with stock", 30, "Yes"), ("Fridge", "Blanc", 6, ""), ("Main", "Rosso", 10, "")]
+    await screen.should_see("Fridge: 36 bottles")
+    await screen.should_see("Total: 46 bottles")
     screen.find(kind=ui.select, content="Warehouse").elements.pop().value = "Main"
     assert [r["name"] for r in main_list(screen).rows] == ["Rosso"]
 
@@ -812,12 +812,15 @@ async def test_stock_report_button_shows_and_hides_the_lines_with_stock_0(screen
     conn.commit()
     conn.close()
     await screen.open("/stock-report")
-    assert [(r["warehouse_name"], r["name"]) for r in main_list(screen).rows] == [("Main", "Rosso")]
+    assert [(r["warehouse_name"], r["name"]) for r in main_list(screen).rows] == [
+        ("Fridge", "Gone with stock"), ("Main", "Rosso")]
     screen.find(marker="toggle-zero").click()
+    # "Gone" (item 20) is discontinued without stock: not shown, also with stock 0 (owner).
     assert [(r["warehouse_name"], r["name"], r["quantity"]) for r in main_list(screen).rows] == [
-        ("Fridge", "Rosso", 0), ("Main", "Rosso", 10), ("(no stock movements)", "Blanc", 0)]
+        ("Fridge", "Gone with stock", 30), ("Fridge", "Rosso", 0), ("Main", "Rosso", 10),
+        ("(no stock movements)", "Blanc", 0)]
     await screen.should_see("Hide stock 0")
-    await screen.should_see("Total: 10 bottles")                         # the totals stay the same
+    await screen.should_see("Total: 40 bottles")                         # the totals stay the same
     # The edit icon of a wine without movements opens a stock change for the wine, with no warehouse chosen.
     blanc = next(r for r in main_list(screen).rows if r["item_id"] == 11)
     screen.find(marker="list").trigger("open_row", blanc)
@@ -826,7 +829,7 @@ async def test_stock_report_button_shows_and_hides_the_lines_with_stock_0(screen
     await screen.open("/stock-report")
     screen.find(marker="toggle-zero").click()
     screen.find(marker="toggle-zero").click()                             # and hidden again
-    assert [r["name"] for r in main_list(screen).rows] == ["Rosso"]
+    assert [r["name"] for r in main_list(screen).rows] == ["Gone with stock", "Rosso"]
 
 
 async def test_customer_list_shows_the_customers_that_are_not_hidden(screen: User, db):

@@ -49,7 +49,8 @@ def stock_report_page():
     finally:
         conn.close()
     for r in everything:
-        r["key"] = f"{r['warehouse_id']}-{r['item_id']}"   # one row per wine and warehouse
+        r["key"] = f"{r['warehouse_id']}-{r['item_id']}"   # one row per item and warehouse
+        r["is_discontinued"] = "Yes" if r["is_discontinued"] else ""
     totals = stock_totals([r for r in everything if r["quantity"] != 0])
     places = list(dict.fromkeys(r["warehouse_name"] for r in everything))   # report order; no movements last
     _header("Stock report")
@@ -69,7 +70,7 @@ def stock_report_page():
             zero_button = ui.button().props("no-caps outline").mark("toggle-zero")
         table = ui.table(columns=[EDIT_COLUMN] + _columns(
             ("item_id", "warehouse_name", "item_type", "name", "vintage", "country", "producer", "region",
-             "bottle_size", "item_code", "quantity"), right=("quantity",)),
+             "bottle_size", "item_code", "is_discontinued", "quantity"), right=("quantity",)),
                          rows=[], row_key="key", pagination=50)
         table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
         _edit_icon(table, "Open a stock change for this item in this warehouse",
@@ -87,9 +88,9 @@ def stock_report_page():
         table.rows = rows
         zero_button.text = "Hide stock 0" if zero else "Show stock 0"
         zero_button.props(f"icon={'visibility_off' if zero else 'visibility'}", remove="icon")
-        info.text = ("The items that are not discontinued, by warehouse and type, "
-                     + ("also with stock 0 (an item without any stock movement is listed as "
-                        f"\"{NO_MOVEMENTS}\"). " if zero else "with a stock other than 0. ")
+        info.text = ("The stock by warehouse and type: every item with a stock other than 0, also a discontinued "
+                     "item. " + ("Also the items that are not discontinued with stock 0 (an item without any "
+                                 f"stock movement is listed as \"{NO_MOVEMENTS}\"). " if zero else "")
                      + "Lines of deleted invoices do not count.")
 
     def toggle_zero() -> None:
