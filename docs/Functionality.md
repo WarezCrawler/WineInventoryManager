@@ -41,7 +41,7 @@ Status: **Done** = built, **v1** = planned for the first release, **Later** = ba
 - 5.1 Browse the customer table: **Done** (table browser)
 - 5.2 Maintain customers: add, edit, delete (= hide, as Access): **Done** (§6.6)
 - 5.3 Customer list report: **Later**
-- 5.4 Mailing list export: **Later**
+- 5.4 Mailing list export (menu Reports, "Export mailing list": the addresses separated by "; ", a button that copies them, and the customers below): **Done** (§9, version 1.x)
 
 ## 6. Wines, prices and warehouses
 - 6.1 Browse the tables (items, prices, warehouses): **Done** (table browser)

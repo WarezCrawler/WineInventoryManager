@@ -9,9 +9,10 @@ import pytest
 from nicegui import ui
 from nicegui.testing import User
 
+from winedb import __version__
 from winedb.db import connect
 
-PAGE_MODULES = ("winedb.ui.menu", "winedb.ui.stock_change", "winedb.ui.stock_mass", "winedb.ui.invoice_header", "winedb.ui.invoice_lines", "winedb.ui.invoice_preview", "winedb.ui.master_screens", "winedb.ui.closed_invoices", "winedb.ui.app")
+PAGE_MODULES = ("winedb.ui.menu", "winedb.ui.stock_change", "winedb.ui.stock_mass", "winedb.ui.invoice_header", "winedb.ui.invoice_lines", "winedb.ui.invoice_preview", "winedb.ui.master_screens", "winedb.ui.closed_invoices", "winedb.ui.mailing_list", "winedb.ui.app")
 
 
 @pytest.fixture
@@ -68,7 +69,7 @@ def rows(db) -> list[tuple]:
 async def test_menu_lists_open_invoices_in_english(screen: User):
     await screen.open("/")
     await screen.should_see("Wine Inventory Manager")
-    await screen.should_see("v1.0.0")                                  # the version, for support
+    await screen.should_see(f"v{__version__}")                         # the version, for support
     table = screen.find(ui.table).elements.pop()   # table cells are rows, not text that should_see finds
     assert [c["label"] for c in table.columns] == ["Invoice no.", "Customer no.", "Customer name", "Bottles", "Wines",
                                                    "Total excl. VAT", "Deleted"]
@@ -740,6 +741,23 @@ async def test_a_closed_invoice_can_be_copied_but_a_new_one_cannot(screen: User)
     assert element(screen, ui.button, "Copy invoice").enabled
     await screen.open("/invoice/new")
     assert not element(screen, ui.button, "Copy invoice").enabled
+
+
+async def test_mailing_list_from_the_menu_shows_and_copies_the_addresses(screen: User, db):
+    conn = connect(db)
+    conn.executescript("""
+        UPDATE customers SET email = 'aeble@example.dk', on_mailing_list = 1 WHERE customer_id = 7;
+        INSERT INTO customers (customer_id, customer_name, email, on_mailing_list, is_hidden) VALUES
+            (8, 'Bent', ' bent@example.dk', 1, 0), (9, 'Hidden', 'h@example.dk', 1, 1);
+    """)
+    conn.close()
+    await screen.open("/")
+    screen.find(kind=ui.button, content="Export mailing list").click()
+    await screen.should_see("2 addresses from 2 customers")
+    assert screen.find(marker="addresses").elements.pop().value == "bent@example.dk; aeble@example.dk"
+    assert [r["customer_id"] for r in main_list(screen).rows] == [8, 7]
+    screen.find(kind=ui.button, content="Copy addresses").click()
+    await screen.should_see("2 addresses are copied.")
 
 
 async def test_open_invoice_has_no_reopen_button(screen: User):

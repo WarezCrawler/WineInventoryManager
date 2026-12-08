@@ -5,7 +5,7 @@ This page shows the plan on one page: what each version contains, in which order
 | Version | Goal | Status |
 |---|---|---|
 | **1** | Replace the Access app. Copy its functions and data with minimal change. | **Released as v1.0.0** (2026-11-28, [release notes](Release_Notes.md)). The import of the live Access file follows. |
-| **1.x** | The Access functions that are not in version 1 (backlog). | In progress: copy an invoice is done |
+| **1.x** | The Access functions that are not in version 1 (backlog). | In progress: copy an invoice and the mailing list are done |
 | **2** | Modules, a real stock ledger, stock count, orders and deliveries. | Designed, not started |
 | **3** | Accounting, with accounts receivable and banking as optional modules. | Outline only |
 
@@ -73,7 +73,7 @@ The effect: in step 2b, the mapping from comment to type of change must also cov
 The Access functions that are not in version 1, in about this order of priority ([design doc §9](Vinlager_Python_SQLite_Design.md)):
 
 1. Copy an invoice: **done**. Differences from Access (owner, 2026-12-08): the copy is always open, also when the source invoice is closed (Access copied the closed flag), and cancelled lines are not copied. As in Access, the lines keep their prices and the comment stays empty.
-2. Mailing list export
+2. Mailing list export: **done**. As in Access, plus a button that copies the addresses and the list of the customers. Each address is listed once and without spaces around it (in the Access data 128 customers have 123 different addresses).
 3. Settings screen
 4. Stock report and customer list
 5. Excel export

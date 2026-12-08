@@ -310,3 +310,26 @@ def list_warehouse_records(conn: sqlite3.Connection) -> list[dict]:
 def save_warehouse(conn: sqlite3.Connection, values: dict, warehouse_id=None) -> int:
     """Add a warehouse (warehouse_id None) or change one; return its id."""
     return _save(conn, "warehouses", "warehouse_id", WAREHOUSE_SPEC, values, warehouse_id)
+
+
+# --- Mailing list (version 1.x, item 2; replaces the Access form fKunder_Mailliste) ---
+
+
+def mailing_list(conn: sqlite3.Connection) -> list[dict]:
+    """The customers on the mailing list, sorted by name: on the list, not hidden, and with an email address
+    (the Access query: Maillist = True AND Skjul <> True AND Mailadr <> ''). The address is trimmed."""
+    rows = conn.execute(
+        "SELECT customer_id, customer_name, TRIM(email) AS email FROM customers"
+        " WHERE on_mailing_list = 1 AND COALESCE(is_hidden, 0) <> 1 AND TRIM(COALESCE(email, '')) <> ''")
+    return sorted((dict(r) for r in rows), key=lambda c: ((c["customer_name"] or "").casefold(), c["customer_id"]))
+
+
+def mailing_addresses(customers: list[dict]) -> list[str]:
+    """The addresses of the mailing list, each once (upper and lower case count as the same address), in the
+    order of the customers. Access listed an address once per customer."""
+    seen, addresses = set(), []
+    for c in customers:
+        if c["email"].casefold() not in seen:
+            seen.add(c["email"].casefold())
+            addresses.append(c["email"])
+    return addresses

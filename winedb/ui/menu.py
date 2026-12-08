@@ -16,8 +16,9 @@ NO_CUSTOMER = "(no customer)"
 STOCK_BUTTONS = [("Stock change", "/stock-change"), ("Mass stock registration", "/stock-mass")]
 PRICE_BUTTONS = [("Sales price list", "/wines"), ("Cost price list", "/wines")]
 MASTER_DATA_BUTTONS = [("Wine list", "/wines"), ("Maintain customers", "/customers"), ("Warehouses", "/warehouses")]
-# The Access functions that come after v1 (design doc §9). They are shown, but disabled.
-LATER_BUTTONS = ["Customer list", "Stock report", "Export mailing list", "Advanced settings"]
+# (caption, page). A page of None: an Access function that comes later (design doc §9), shown but disabled.
+REPORT_BUTTONS = [("Customer list", None), ("Stock report", None), ("Export mailing list", "/mailing-list"),
+                  ("Advanced settings", None)]
 
 
 def _rows() -> list[dict]:
@@ -103,7 +104,10 @@ def menu_page():
             for caption, path in MASTER_DATA_BUTTONS:
                 go(caption, path, "no-caps dense flat")
             group("Reports")
-            for caption in LATER_BUTTONS:
-                ui.button(caption).props("no-caps dense flat disable").classes("w-full").tooltip("Comes after v1")
+            for caption, path in REPORT_BUTTONS:
+                if path:
+                    go(caption, path, "no-caps dense flat")
+                else:
+                    ui.button(caption).props("no-caps dense flat disable").classes("w-full").tooltip("Comes later")
             ui.separator().classes("mt-3")
             ui.button("Quit", on_click=app.shutdown).props("no-caps dense outline").classes("w-full")
