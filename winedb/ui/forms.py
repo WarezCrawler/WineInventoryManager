@@ -169,11 +169,14 @@ def shown_value(f: Field, value):
     return "" if value is None else str(value)
 
 
-def master_screen(s: Screen) -> None:
-    """Build a master data screen: header, filter, list, edit panel and buttons."""
+def master_screen(s: Screen, open_id=None, links: tuple[tuple[str, str], ...] = ()) -> None:
+    """Build a master data screen: header, filter, list, edit panel and buttons. `open_id` loads that row into the
+    form at once (for example from the customer list); `links` are extra (caption, page) links in the header."""
     with ui.header().classes("items-center"):
         ui.label(s.title).classes("text-xl font-bold")
         ui.space()
+        for caption, page in links:
+            ui.link(caption, page)
         ui.link("Main menu", "/")
 
     conn = connect()
@@ -315,3 +318,7 @@ def master_screen(s: Screen) -> None:
     grid.on_select(lambda e: load_row(e.selection[0][s.key]) if e.selection else None)
     refresh_grid()
     new_row()
+    if open_id is not None:
+        load_row(open_id)                              # an unknown id leaves the form empty (new row)
+        if state["id"] is not None:
+            grid.selected = [r for r in grid.rows if r[s.key] == open_id]

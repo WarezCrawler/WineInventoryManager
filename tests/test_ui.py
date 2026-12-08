@@ -808,6 +808,24 @@ async def test_customer_list_shows_the_customers_that_are_not_hidden(screen: Use
     assert [(r["customer_id"], r["on_mailing_list"]) for r in main_list(screen).rows] == [(9, "Yes"), (7, "")]
 
 
+async def test_customer_list_edit_icon_opens_the_customer_card(screen: User, db):
+    await screen.open("/customer-list")
+    assert main_list(screen).columns[0]["name"] == "open"                 # the icon is the first column
+    screen.find(marker="list").trigger("open_customer", 7)                # what the browser sends on a click
+    await screen.should_see("Customer 7")                                 # the Customers screen, with the card
+    assert element(screen, ui.input, "Customer name").value == "Æble Ørsted"
+    assert [r["customer_id"] for r in main_list(screen).selected] == [7]
+    element(screen, ui.input, "City").value = "Aarhus C"
+    screen.find(marker="save").click()
+    await screen.should_see("Customer 7 is saved.")
+    assert query(db, "SELECT city FROM customers WHERE customer_id = 7") == [("Aarhus C",)]
+
+
+async def test_customers_screen_with_an_unknown_customer_opens_empty(screen: User):
+    await screen.open("/customers?customer=999")
+    await screen.should_see("New customer")
+
+
 async def test_excel_export_shows_the_check_and_creates_the_file(screen: User, db, monkeypatch):
     opened = []
     monkeypatch.setattr(sys.modules["winedb.ui.reports"], "open_file", opened.append)

@@ -77,10 +77,19 @@ def customer_list_page():
             ui.button("Back", on_click=lambda: ui.navigate.to("/")).props("no-caps flat")
         ui.label(f"{len(rows)} customers that are not hidden, by name.").classes("text-sm")
         search = ui.input("Filter the list").props("clearable dense").classes("w-80")
-        table = ui.table(columns=_columns(("customer_id", "customer_name", "address", "postal_code", "city", "phone",
-                                           "email", "on_mailing_list")),
-                         rows=rows, row_key="customer_id", pagination=50)
+        # The first column holds an edit icon: one click opens the customer card on the Customers screen.
+        columns = [{"name": "open", "label": "Edit", "field": "customer_id", "align": "center"}] + _columns(
+            ("customer_id", "customer_name", "address", "postal_code", "city", "phone", "email", "on_mailing_list"))
+        table = ui.table(columns=columns, rows=rows, row_key="customer_id", pagination=50)
         table.classes("w-full").props("dense").mark("list").bind_filter_from(search, "value")
+        table.add_slot("body-cell-open", r"""
+            <q-td :props="props">
+                <q-btn flat dense round size="sm" icon="edit" color="primary"
+                       @click="() => $parent.$emit('open_customer', props.row.customer_id)">
+                    <q-tooltip>Open the customer card</q-tooltip>
+                </q-btn>
+            </q-td>""")
+        table.on("open_customer", lambda e: ui.navigate.to(f"/customers?customer={e.args}"))
         column_chooser(table, "customer_list")
 
 

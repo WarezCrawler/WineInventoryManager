@@ -196,8 +196,9 @@ def wines_page():
 
 
 @ui.page("/customers")
-def customers_page():
-    master_screen(CUSTOMERS)
+def customers_page(customer: int | None = None):
+    """`/customers?customer=7` opens with customer 7 in the form (the edit icon of the customer list)."""
+    master_screen(CUSTOMERS, open_id=customer, links=(("Customer list", "/customer-list"),))
 
 
 @ui.page("/warehouses")
